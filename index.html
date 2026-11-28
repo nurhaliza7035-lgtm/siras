@@ -238,7 +238,7 @@ function renderUsers(){
 }
 function openUserForm(row={}){
  const roles=['Admin','Guru Mapel','Wali Kelas','Santri'];
- const refOptions=()=>{const role=$('uRole').value;let arr=role==='Santri'?(APPDATA.santri||[]):(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()===(role==='Wali Kelas'?'Wali Kelas':'Guru Mata Pelajaran'));$('uRef').innerHTML='<option value="">'+(role==='Admin'?'Tidak ada relasi': 'Pilih '+(role==='Santri'?'santri':role==='Wali Kelas'?'wali kelas':'guru mata pelajaran'))+'</option>'+arr.map(x=>`<option value="${x.ID}">${esc(x.Nama)} (${esc(role==='Santri'?x.NIS:x.NIP||'-')})</option>`).join('');$('uRef').value=row.RefID||'';$('uRefWrap').style.display=role==='Admin'?'none':'block';};
+ const refOptions=()=>{const role=$('uRole').value;let arr=role==='Santri'?sortedSantri():(role==='Wali Kelas'?sortedGuruWali():sortedGuruMapel());$('uRef').innerHTML='<option value="">'+(role==='Admin'?'Tidak ada relasi': 'Pilih '+(role==='Santri'?'santri':role==='Wali Kelas'?'wali kelas':'guru mata pelajaran'))+'</option>'+arr.map(x=>`<option value="${x.ID}">${esc(x.Nama)} (${esc(role==='Santri'?x.NIS:x.NIP||'-')})</option>`).join('');$('uRef').value=row.RefID||'';$('uRefWrap').style.display=role==='Admin'?'none':'block';};
  const html=`<div class="text-start"><label class="form-label mt-2">Nama Lengkap</label><input id="uNama" class="form-control" value="${esc(row.Nama||'')}" placeholder="Nama pengguna"><label class="form-label mt-2">Username</label><input id="uUsername" class="form-control" value="${esc(row.Username||'')}" placeholder="Username untuk login"><label class="form-label mt-2">Peran / Hak Akses</label><select id="uRole" class="form-select">${roles.map(x=>`<option ${row.Role===x?'selected':''}>${x}</option>`).join('')}</select><div id="uRefWrap"><label class="form-label mt-2">Hubungkan dengan Data</label><select id="uRef" class="form-select"></select><small class="text-muted">Guru Mapel/Wali Kelas dihubungkan ke data Guru. Santri dihubungkan ke data Santri.</small></div><label class="form-label mt-2">${row.ID?'Password Baru (kosongkan jika tidak diubah)':'Password'}</label><input id="uPassword" type="password" class="form-control" placeholder="Minimal 8 karakter" ${row.ID?'':'required'}><label class="form-label mt-2">Status</label><select id="uStatus" class="form-select"><option ${!row.Status||row.Status==='Aktif'?'selected':''}>Aktif</option><option ${row.Status==='Nonaktif'?'selected':''}>Nonaktif</option></select></div>`;
  Swal.fire({title:row.ID?'Edit Akun':'Tambah Akun Pengguna',html,width:560,showCancelButton:true,confirmButtonText:'Simpan Akun',cancelButtonText:'Batal',didOpen:()=>{$('uRole').addEventListener('change',refOptions);refOptions()},preConfirm:()=>{const role=$('uRole').value,pass=$('uPassword').value;if(!$('uNama').value.trim()||!$('uUsername').value.trim()){Swal.showValidationMessage('Nama dan username wajib diisi.');return false}if(!row.ID&&pass.length<8){Swal.showValidationMessage('Password minimal 8 karakter.');return false}if(role!=='Admin'&&!$('uRef').value){Swal.showValidationMessage('Pilih data Guru atau Santri yang akan dihubungkan.');return false}return {ID:row.ID||'',Nama:$('uNama').value.trim(),Username:$('uUsername').value.trim(),Role:role,RefID:role==='Admin'?'':$('uRef').value,Password:pass,Status:$('uStatus').value}}}).then(async x=>{if(!x.isConfirmed)return;try{await gas('saveRecord',TOKEN,'Users',x.value);await refreshData();renderUsers();Swal.fire('Berhasil','Akun pengguna berhasil disimpan.','success')}catch(e){alertError(e)}})
 }
@@ -252,12 +252,47 @@ const masterConfig={
  mapel:{sheet:'Mata_Pelajaran',title:'Mata Pelajaran per Kelas',fields:[['KelasID','Kelas'],['KodeMapel','Kode Mapel'],['NamaMapel','Nama Mata Pelajaran'],['Kelompok','Kelompok'],['KKM','KKM'],['Kehadiran','Kehadiran'],['Ulangan','Ulangan'],['UjianAkhir','Ujian Akhir']],cols:['KelasID','KodeMapel','NamaMapel','Kelompok','KKM','Kehadiran','Ulangan','UjianAkhir','Status'],labels:{KelasID:'Kelas'}},
  jadwal:{sheet:'Jadwal_Mengajar',title:'Jadwal Mengajar',fields:[['GuruID','Guru'],['MapelID','Mata Pelajaran'],['KelasID','Kelas'],['Hari','Hari'],['Jam','Jam'],['TahunAjaranID','Tahun Ajaran'],['Semester','Semester']],cols:['GuruID','MapelID','KelasID','Hari','Jam','TahunAjaranID','Semester','Status']}
 };
+// Pengurutan standar SIRAS: kelas berdasarkan tingkat lalu rombel, nama secara alfabetis.
+function compareNama(a,b){return String(a||'').trim().localeCompare(String(b||'').trim(),'id',{sensitivity:'base',numeric:true});}
+function tingkatAngka(value){
+ const v=String(value||'').toUpperCase().replace(/[^IVXLCDM0-9]/g,'');
+ if(/^\d+$/.test(v))return Number(v);
+ const map={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};let total=0;
+ for(let i=0;i<v.length;i++){const n=map[v[i]]||0;total+=n<(map[v[i+1]]||0)?-n:n;}
+ return total||999;
+}
+function kelasParts(k){
+ const label=String(k?.NamaKelas||'').trim().toUpperCase();
+ const tingkat=String(k?.Tingkat||label).trim().toUpperCase();
+ const m=label.match(/^(.*?)[\s-]*([A-Z])$/);
+ const base=(m?m[1]:label).trim();
+ const suffix=m?m[2]:'';
+ return {tingkat:tingkatAngka(tingkat||base),base:compareNama(base,''),suffix};
+}
+function compareKelas(a,b){
+ const x=kelasParts(a),y=kelasParts(b);
+ return x.tingkat-y.tingkat || compareNama(x.base,y.base) || compareNama(x.suffix,y.suffix) || compareNama(a?.NamaKelas,b?.NamaKelas);
+}
+function sortedKelas(list=APPDATA.kelas||[]){return [...list].sort(compareKelas);}
+function sortedGuruMapel(list=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Guru Mata Pelajaran')){return [...list].sort((a,b)=>compareNama(a.Nama,b.Nama));}
+function kelasWaliOrder(guru){
+ const assigned=(APPDATA.kelas||[]).filter(k=>String(k.WaliKelasID||'')===String(guru.ID||'')).sort(compareKelas);
+ return assigned.length?assigned[0]:null;
+}
+function sortedGuruWali(list=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Wali Kelas')){
+ return [...list].sort((a,b)=>{const ka=kelasWaliOrder(a),kb=kelasWaliOrder(b);if(ka&&kb)return compareKelas(ka,kb)||compareNama(a.Nama,b.Nama);if(ka)return -1;if(kb)return 1;return compareNama(a.Nama,b.Nama);});
+}
+function sortedSantri(list=APPDATA.santri||[]){
+ return [...list].sort((a,b)=>{const ka=(APPDATA.kelas||[]).find(k=>String(k.ID)===String(a.KelasID)),kb=(APPDATA.kelas||[]).find(k=>String(k.ID)===String(b.KelasID));return (ka&&kb?compareKelas(ka,kb):ka?-1:kb?1:0)||compareNama(a.Nama,b.Nama);});
+}
 function getMasterRows(type){
  if(type==='guru_mapel'||type==='guru_wali') {
    const category=masterConfig[type].category;
-   return (APPDATA.guru||[]).filter(r=>String(r.Kategori||'').trim()===category);
+   return type==='guru_mapel'?sortedGuruMapel():sortedGuruWali();
  }
- return APPDATA[type==='santri'?'santri':type==='kelas'?'kelas':type==='tahun'?'tahun':type==='mapel'?'mapel':'jadwal']||[];
+ if(type==='santri')return sortedSantri();
+ if(type==='kelas')return sortedKelas();
+ return APPDATA[type==='tahun'?'tahun':type==='mapel'?'mapel':'jadwal']||[];
 }
 // Tampilkan nama relasi, bukan kode ID. ID asli tetap disimpan di database.
 function displayMasterCell(type,row,key){
@@ -288,7 +323,7 @@ function displayUserRef(row){
 }
 function renderMaster(type){
  const c=masterConfig[type];if(!c)return;const rows=getMasterRows(type);
- const classFilter=type==='santri'?`<select id="santriClassFilter" class="form-select" style="max-width:220px" onchange="filterMasterRows()"><option value="">Semua Kelas</option>${(APPDATA.kelas||[]).map(k=>`<option value="${esc(k.ID)}">${esc(k.NamaKelas)}</option>`).join('')}</select>`:'';
+ const classFilter=type==='santri'?`<select id="santriClassFilter" class="form-select" style="max-width:220px" onchange="filterMasterRows()"><option value="">Semua Kelas</option>${sortedKelas().map(k=>`<option value="${esc(k.ID)}">${esc(k.NamaKelas)}</option>`).join('')}</select>`:'';
  const showImport=['santri','guru_mapel','guru_wali','kelas','tahun','mapel','jadwal'].includes(type);
  $('master').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><div class="page-title">${c.title}</div><div class="muted">Kelola data ${c.title.toLowerCase()}.</div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-success btn-sm" onclick="downloadTemplate('${type}')"><i class="fa fa-download me-1"></i>Template Excel</button>${showImport?`<label class="btn btn-outline-secondary btn-sm mb-0"><i class="fa fa-file-import me-1"></i>Impor Excel<input type="file" hidden accept=".xlsx,.xls,.csv" onchange="importExcel(event,'${type}')"></label>`:''}<button class="btn btn-primary btn-sm" onclick="openMasterForm('${type}')"><i class="fa fa-plus me-1"></i>Tambah Data</button></div></div><div class="cardx"><div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><input class="form-control" style="max-width:280px" placeholder="Cari data..." oninput="filterMasterRows()">${classFilter}</div><div class="table-responsive"><table class="table table-hover" id="masterTable"><thead><tr>${c.cols.map(x=>`<th>${c.labels?.[x]||x}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>${rows.map(r=>`<tr data-kelas="${esc(String(r.KelasID||''))}">${c.cols.map(k=>`<td>${esc(displayMasterCell(type,r,k))}</td>`).join('')}<td><button class="btn btn-sm btn-light" onclick='openMasterForm("${type}",${JSON.stringify(r).replace(/'/g,"&#39;")})'><i class="fa fa-pen"></i></button> <button class="btn btn-sm btn-light text-danger" onclick="removeMaster('${type}','${r.ID}')"><i class="fa fa-trash"></i></button></td></tr>`).join('')||`<tr><td colspan="${c.cols.length+1}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div></div>${type==='mapel'?'<div class="small muted mt-2">Setiap data mata pelajaran harus dihubungkan dengan satu kelas. Pastikan menu Data Kelas sudah memuat Kelas I, Kelas II, Kelas III, Kelas IV, Kelas V, dan Kelas VI. Mata pelajaran yang sama dapat dibuat kembali untuk kelas lain. Guru dan wali kelas hanya melihat mata pelajaran sesuai kelasnya.</div>':type==='kelas'?'<div class="small muted mt-2">Wali Kelas dan Tahun Ajaran ditampilkan berdasarkan nama; relasi tersimpan otomatis oleh sistem.</div>':type==='tahun'?'<div class="small muted mt-2">Tahun ajaran dikelola di sini dan dapat dipilih pada Data Kelas serta Jadwal Mengajar.</div>':''}`;
 }
@@ -298,11 +333,11 @@ function openMasterForm(type,row={}){
  const c=masterConfig[type];let html='<div class="text-start">';
  c.fields.forEach(([k,label])=>{
   let val=row[k]??'';let opts=null;
-  if(k==='KelasID')opts=APPDATA.kelas||[];
-  if(k==='WaliKelasID')opts=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Wali Kelas');
+  if(k==='KelasID')opts=sortedKelas();
+  if(k==='WaliKelasID')opts=sortedGuruWali();
   if(k==='TahunAjaranID')opts=APPDATA.tahun||[];
-  if(k==='GuruID')opts=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Guru Mata Pelajaran');
-  if(k==='MapelID')opts=(APPDATA.mapel||[]).filter(m=>type!=='jadwal'||!row.KelasID||String(m.KelasID)===String(row.KelasID));
+  if(k==='GuruID')opts=sortedGuruMapel();
+  if(k==='MapelID')opts=(APPDATA.mapel||[]).filter(m=>type!=='jadwal'||!row.KelasID||String(m.KelasID)===String(row.KelasID)).sort((a,b)=>compareNama(a.NamaMapel,b.NamaMapel));
   if(k==='JK')html+=`<label class="form-label mt-2">${label}</label><select id="f_${k}" class="form-select"><option value="">Pilih</option><option value="Laki-laki" ${val==='Laki-laki'?'selected':''}>Laki-laki</option><option value="Perempuan" ${val==='Perempuan'?'selected':''}>Perempuan</option></select>`;
   else if(opts)html+=`<label class="form-label mt-2">${label}</label><select id="f_${k}" class="form-select"><option value="">Pilih ${label}</option>${opts.map(x=>`<option value="${esc(x.ID)}" ${String(val)===String(x.ID)?'selected':''}>${esc(x.Nama||x.NamaKelas||x.NamaMapel||x.TahunAjaran||'')}</option>`).join('')}</select>`;
   else html+=`<label class="form-label mt-2">${label}</label><input id="f_${k}" class="form-control" value="${esc(val)}">`;
