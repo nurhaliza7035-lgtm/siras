@@ -242,7 +242,7 @@ function openUserForm(row={}){
  const html=`<div class="text-start"><label class="form-label mt-2">Nama Lengkap</label><input id="uNama" class="form-control" value="${esc(row.Nama||'')}" placeholder="Nama pengguna"><label class="form-label mt-2">Username</label><input id="uUsername" class="form-control" value="${esc(row.Username||'')}" placeholder="Username untuk login"><label class="form-label mt-2">Peran / Hak Akses</label><select id="uRole" class="form-select">${roles.map(x=>`<option ${row.Role===x?'selected':''}>${x}</option>`).join('')}</select><div id="uRefWrap"><label class="form-label mt-2">Hubungkan dengan Data</label><select id="uRef" class="form-select"></select><small class="text-muted">Guru Mapel/Wali Kelas dihubungkan ke data Guru. Santri dihubungkan ke data Santri.</small></div><label class="form-label mt-2">${row.ID?'Password Baru (kosongkan jika tidak diubah)':'Password'}</label><input id="uPassword" type="password" class="form-control" placeholder="Minimal 8 karakter" ${row.ID?'':'required'}><label class="form-label mt-2">Status</label><select id="uStatus" class="form-select"><option ${!row.Status||row.Status==='Aktif'?'selected':''}>Aktif</option><option ${row.Status==='Nonaktif'?'selected':''}>Nonaktif</option></select></div>`;
  Swal.fire({title:row.ID?'Edit Akun':'Tambah Akun Pengguna',html,width:560,showCancelButton:true,confirmButtonText:'Simpan Akun',cancelButtonText:'Batal',didOpen:()=>{$('uRole').addEventListener('change',refOptions);refOptions()},preConfirm:()=>{const role=$('uRole').value,pass=$('uPassword').value;if(!$('uNama').value.trim()||!$('uUsername').value.trim()){Swal.showValidationMessage('Nama dan username wajib diisi.');return false}if(!row.ID&&pass.length<8){Swal.showValidationMessage('Password minimal 8 karakter.');return false}if(role!=='Admin'&&!$('uRef').value){Swal.showValidationMessage('Pilih data Guru atau Santri yang akan dihubungkan.');return false}return {ID:row.ID||'',Nama:$('uNama').value.trim(),Username:$('uUsername').value.trim(),Role:role,RefID:role==='Admin'?'':$('uRef').value,Password:pass,Status:$('uStatus').value}}}).then(async x=>{if(!x.isConfirmed)return;try{await gas('saveRecord',TOKEN,'Users',x.value);await refreshData();renderUsers();Swal.fire('Berhasil','Akun pengguna berhasil disimpan.','success')}catch(e){alertError(e)}})
 }
-async function removeUser(id){const ok=await Swal.fire({title:'Hapus akun?',text:'Pengguna tidak dapat login lagi setelah akun dihapus.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,'Users',id);await refreshData();renderUsers()}catch(e){alertError(e)}}
+async function removeUser(id){const ok=await Swal.fire({title:'Hapus akun?',text:'Akun hanya dihapus jika tidak memiliki relasi log yang menghalangi. Data aktivitas tetap dilindungi.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,'Users',id);await refreshData();renderUsers();Swal.fire('Berhasil','Akun berhasil dihapus.','success')}catch(e){alertError(e)}}
 const masterConfig={
  santri:{sheet:'Santri',title:'Data Santri',fields:[['NIS','NIS'],['NISN','NISN'],['Nama','Nama Santri'],['JK','Jenis Kelamin'],['TempatLahir','Tempat Lahir'],['TanggalLahir','Tanggal Lahir'],['NamaOrtu','Nama Orang Tua'],['Alamat','Alamat'],['KelasID','Kelas']],cols:['NIS','NISN','Nama','JK','KelasID','Status']},
  guru_mapel:{sheet:'Guru',title:'Guru Mata Pelajaran',category:'Guru Mata Pelajaran',fields:[['NIP','NIP'],['Nama','Nama Lengkap'],['JK','Jenis Kelamin'],['NoHP','Nomor HP']],cols:['NIP','Nama','JK','NoHP','Status']},
@@ -250,7 +250,7 @@ const masterConfig={
  kelas:{sheet:'Kelas',title:'Data Kelas',fields:[['NamaKelas','Nama Kelas'],['Tingkat','Tingkat'],['WaliKelasID','Wali Kelas'],['TahunAjaranID','Tahun Ajaran']],cols:['NamaKelas','Tingkat','WaliKelasID','TahunAjaranID','Status'],labels:{WaliKelasID:'Wali Kelas',TahunAjaranID:'Tahun Ajaran'}},
  tahun:{sheet:'Tahun_Ajaran',title:'Data Tahun Ajaran',fields:[['TahunAjaran','Tahun Ajaran'],['SemesterAktif','Semester Aktif']],cols:['TahunAjaran','SemesterAktif','Status']},
  mapel:{sheet:'Mata_Pelajaran',title:'Mata Pelajaran per Kelas',fields:[['KelasID','Kelas'],['KodeMapel','Kode Mapel'],['NamaMapel','Nama Mata Pelajaran'],['Kelompok','Kelompok'],['KKM','KKM'],['Kehadiran','Kehadiran'],['Ulangan','Ulangan'],['UjianAkhir','Ujian Akhir']],cols:['KelasID','KodeMapel','NamaMapel','Kelompok','KKM','Kehadiran','Ulangan','UjianAkhir','Status'],labels:{KelasID:'Kelas'}},
- jadwal:{sheet:'Jadwal_Mengajar',title:'Jadwal Mengajar',fields:[['GuruID','Guru'],['MapelID','Mata Pelajaran'],['KelasID','Kelas'],['TahunAjaranID','Tahun Ajaran'],['Semester','Semester']],cols:['GuruID','MapelID','KelasID','TahunAjaranID','Semester','Status']}
+ jadwal:{sheet:'Jadwal_Mengajar',title:'Jadwal Mengajar',fields:[['GuruID','Guru'],['MapelID','Mata Pelajaran'],['KelasID','Kelas'],['Hari','Hari'],['Jam','Jam'],['TahunAjaranID','Tahun Ajaran'],['Semester','Semester']],cols:['GuruID','MapelID','KelasID','Hari','Jam','TahunAjaranID','Semester','Status']}
 };
 function getMasterRows(type){
  if(type==='guru_mapel'||type==='guru_wali') {
@@ -307,6 +307,7 @@ function openMasterForm(type,row={}){
   else if(opts)html+=`<label class="form-label mt-2">${label}</label><select id="f_${k}" class="form-select"><option value="">Pilih ${label}</option>${opts.map(x=>`<option value="${esc(x.ID)}" ${String(val)===String(x.ID)?'selected':''}>${esc(x.Nama||x.NamaKelas||x.NamaMapel||x.TahunAjaran||'')}</option>`).join('')}</select>`;
   else html+=`<label class="form-label mt-2">${label}</label><input id="f_${k}" class="form-control" value="${esc(val)}">`;
  });
+ html+=`<label class="form-label mt-2">Status</label><select id="f_Status" class="form-select"><option value="Aktif" ${!row.Status||row.Status==='Aktif'?'selected':''}>Aktif</option><option value="Nonaktif" ${row.Status==='Nonaktif'?'selected':''}>Nonaktif</option></select>`;
  html+='</div>';
  Swal.fire({title:row.ID?'Edit Data':'Tambah Data',html,width:600,showCancelButton:true,confirmButtonText:'Simpan',didOpen:()=>{
   if(type==='jadwal' && $('f_KelasID') && $('f_MapelID')){
@@ -322,7 +323,7 @@ function openMasterForm(type,row={}){
    refreshSubjects();
   }
  },preConfirm:()=>{
-  const o={ID:row.ID||'',Status:row.Status||'Aktif'};
+  const o={ID:row.ID||'',Status:$('f_Status').value||'Aktif'};
   c.fields.forEach(([k])=>o[k]=$('f_'+k).value);
   if(c.category)o.Kategori=c.category;
   if(type==='mapel'&&!o.KelasID){Swal.showValidationMessage('Pilih kelas untuk mata pelajaran ini.');return false;}
@@ -331,7 +332,7 @@ function openMasterForm(type,row={}){
  }}).then(async x=>{if(x.isConfirmed)try{await gas('saveRecord',TOKEN,c.sheet,x.value);await refreshData();renderMaster(type);Swal.fire('Berhasil','Data tersimpan.','success')}catch(e){alertError(e)}});
 }
 
-async function removeMaster(type,id){const ok=await Swal.fire({title:'Hapus data?',text:'Data yang dihapus tidak dapat dikembalikan.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,masterConfig[type].sheet,id);await refreshData();renderMaster(type)}catch(e){alertError(e)}}
+async function removeMaster(type,id){const ok=await Swal.fire({title:'Hapus data?',text:'SIRAS akan memeriksa relasi data terlebih dahulu. Data terkait tidak akan ikut terhapus.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,masterConfig[type].sheet,id);await refreshData();renderMaster(type);Swal.fire('Berhasil','Data berhasil dihapus.','success')}catch(e){alertError(e)}}
 async function refreshData(){APPDATA=await gas('getAppData',TOKEN)}
 function filterTable(input,id){const q=input.value.toLowerCase();document.querySelectorAll('#'+id+' tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?'':'none')}
 function downloadTemplate(type){
@@ -348,7 +349,7 @@ function downloadTemplate(type){
 }
 async function importExcel(ev,type){
  const file=ev.target.files[0];if(!file)return;
- Swal.fire({title:'Sedang mengimpor data...',html:'Memeriksa kolom, duplikasi, dan ID referensi sebelum menyimpan ke Google Sheets.',allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
+ Swal.fire({title:'Sedang mengimpor data...',html:'Memeriksa kolom, duplikasi, dan ID referensi sebelum menyimpan ke Supabase.',allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
  try{
   const data=await file.arrayBuffer(),wb=XLSX.read(data,{type:'array',cellDates:false}),sheet=wb.Sheets[wb.SheetNames[0]];
   const rows=XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});if(!rows.length)throw new Error('Template tidak memiliki baris data.');
