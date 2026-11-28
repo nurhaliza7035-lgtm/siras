@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIRAS v1.2.2 - Sistem Informasi Nilai dan Rapor Santri</title>
+<link rel="icon" type="image/png" href="https://cdn.phototourl.com/member/2026-10-14-3d7b029b-1d76-4643-8716-33369ded29c5.png">
+<link rel="apple-touch-icon" href="https://cdn.phototourl.com/member/2026-10-14-3d7b029b-1d76-4643-8716-33369ded29c5.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{--green:#0E6B4F;--dark:#064E3B;--gold:#D4AF37;--bg:#f4f7f6;--ink:#1f2937}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:var(--ink);font-size:14px}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:34px 22px;background:#f1f4f9}
+.login-card{width:min(1240px,100%);min-height:760px;background:#fff;border-radius:34px;padding:30px;display:grid;grid-template-columns:1.04fr .96fr;gap:34px;box-shadow:0 24px 70px #172b4d18}
+.login-hero{position:relative;overflow:hidden;min-height:690px;border-radius:28px;padding:58px 54px;color:#fff;background:linear-gradient(145deg,#f18a2b 0%,#ed7419 55%,#f6a35b 100%);display:flex;flex-direction:column;justify-content:space-between}
+.login-hero:before,.login-hero:after{content:"";position:absolute;border:1px solid #ffffff28;border-radius:50%;pointer-events:none}
+.login-hero:before{width:440px;height:440px;right:-150px;top:-160px}
+.login-hero:after{width:340px;height:340px;left:-170px;bottom:-130px}
+.hero-copy,.hero-art{position:relative;z-index:1}
+.hero-copy h2{font-size:clamp(30px,3.1vw,44px);line-height:1.28;font-weight:800;letter-spacing:-1.5px;max-width:540px;margin:0 0 22px}
+.hero-copy p{font-size:15px;line-height:1.8;max-width:430px;color:#fff8ef;margin:0}
+.hero-underline{width:210px;height:7px;border-top:3px solid #fff;border-radius:50%;transform:rotate(-3deg);margin:12px 0 0 65px;opacity:.9}
+.hero-art{height:300px;display:flex;align-items:flex-end;justify-content:center;padding:0;overflow:visible}
+.hero-slideshow{position:relative;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.hero-slide{position:absolute;bottom:0;left:50%;height:100%;width:100%;object-fit:contain;object-position:center bottom;opacity:0;transform:translateX(-50%) translateY(8px);transition:opacity .9s ease,transform .9s ease;filter:drop-shadow(0 12px 14px #71340d22);pointer-events:none}
+.hero-slide.active{opacity:1;transform:translateX(-50%) translateY(0)}
+.hero-foot{font-size:11px;letter-spacing:1.2px;font-weight:700;color:#fff8ed;position:relative;z-index:1}
+.login-form-side{display:flex;align-items:center;justify-content:center;padding:28px 24px}
+.login-form-inner{width:min(470px,100%)}
+.login-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:28px;color:#24323a;font-size:21px;font-weight:800;letter-spacing:-.6px}
+.login-brand-icon{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#fff;padding:4px;overflow:hidden;box-shadow:0 7px 18px #ef812c38}.login-brand-icon img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.login-heading{text-align:center;margin-bottom:32px}
+.login-heading h1{font-size:38px;font-weight:800;letter-spacing:-1.5px;color:#202d32;margin:0 0 7px}
+.login-heading p{color:#9aa3ad;font-size:14px;margin:0}
+.login-form-side .form-label{display:none}
+.login-input{height:66px!important;border:1px solid transparent!important;background:#f3f6fa!important;border-radius:15px!important;padding:0 22px!important;font-size:14px!important;box-shadow:none!important}
+.login-input:focus{border-color:#f3a263!important;background:#fff!important;box-shadow:0 0 0 4px #f18a2b18!important}
+.login-password{height:66px;background:#f3f6fa;border-radius:15px;padding-right:12px}
+.login-password .form-control{height:66px;border:0;background:transparent;box-shadow:none;padding-left:22px}
+.login-password .btn{border:0;color:#89939d;background:transparent;padding:0 15px}
+.login-submit{height:66px;border:0!important;border-radius:15px!important;background:#ef812c!important;color:white!important;font-weight:800!important;font-size:15px!important;box-shadow:0 8px 18px #ef812c2c}
+.login-submit:hover{background:#df6f1c!important;transform:translateY(-1px)}
+.login-divider{display:flex;align-items:center;gap:13px;color:#a0a8b1;font-size:12px;margin:28px 0 20px}
+.login-divider:before,.login-divider:after{content:"";height:1px;background:#e5e9ee;flex:1}
+.role-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.role-shortcut{min-height:94px;border:1px solid #edf0f3;border-radius:14px;background:#fff;box-shadow:0 8px 18px #15263a12;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;text-align:center;padding:10px 5px;color:#27343b;font-size:11px;font-weight:800}
+.role-shortcut i{font-size:20px;color:#ef812c}
+.role-shortcut{cursor:pointer;transition:.18s ease}.role-shortcut:hover,.role-shortcut.selected{border-color:#ef812c;background:#fff8f1;transform:translateY(-2px);box-shadow:0 10px 22px #ef812c22}
+.login-note{text-align:center;color:#a0a8b1;font-size:11px;margin-top:25px}
+@media(max-width:900px){.login-card{grid-template-columns:1fr;max-width:620px;padding:18px;gap:0}.login-hero{min-height:310px;padding:34px 30px}.hero-copy h2{font-size:30px;max-width:460px}.hero-copy p{font-size:13px}.hero-art{height:145px;position:absolute;right:22px;bottom:20px;width:40%;opacity:.92}.hero-art{height:155px;width:46%;right:10px;bottom:14px;position:absolute}.hero-slide{height:100%;width:100%}.hero-foot{display:none}.login-form-side{padding:34px 18px}.login-heading h1{font-size:32px}}
+@media(max-width:520px){.login-wrap{padding:12px}.login-card{border-radius:22px;padding:12px}.login-hero{min-height:270px;border-radius:17px;padding:27px 22px}.hero-copy h2{font-size:25px;max-width:260px}.hero-copy p{max-width:245px;font-size:12px}.hero-art{width:35%;right:8px;bottom:15px;height:120px;gap:5px}.hero-art{width:43%;right:4px;bottom:12px;height:132px}.hero-slide{height:100%;width:100%}.login-form-side{padding:28px 8px}.login-brand{margin-bottom:20px}.login-heading{margin-bottom:24px}.login-heading h1{font-size:29px}.login-input,.login-password,.login-password .form-control,.login-submit{height:58px!important}.role-shortcuts{gap:7px}.role-shortcut{min-height:82px;font-size:9px;padding:8px 3px}.role-shortcut i{font-size:17px}}
+
+.app{display:none;min-height:100vh;position:relative;isolation:isolate;background:transparent}
+#sirasLoading{position:fixed;inset:0;z-index:30000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:rgba(247,250,248,.94);backdrop-filter:blur(5px)}
+#sirasLoading.show{display:flex}
+#sirasLoading .loader-logo{width:76px;height:76px;object-fit:contain;animation:loaderPulse 1.35s ease-in-out infinite}
+#sirasLoading .loader-ring{width:54px;height:54px;border:5px solid #dcebe4;border-top-color:#0E6B4F;border-right-color:#D4AF37;border-radius:50%;animation:sirasSpin .8s linear infinite}
+#sirasLoading .loader-text{font-weight:800;color:#064E3B;font-size:14px;letter-spacing:.2px}
+#sirasLoading .loader-sub{font-size:11px;color:#73847b;margin-top:-12px}
+@keyframes sirasSpin{to{transform:rotate(360deg)}}@keyframes loaderPulse{50%{transform:scale(.94);opacity:.78}}
+
+/* Sidebar diselaraskan dengan latar halaman login (#f1f4f9). */
+.sidebar{width:255px;background:#f1f4f9;color:#263445;position:fixed;inset:0 auto 0 0;padding:22px 14px;overflow-y:auto;z-index:10;border-right:1px solid #e1e7ef;box-shadow:4px 0 18px #2634450a}
+.brand{display:flex;gap:12px;align-items:center;padding:4px 10px 25px;border-bottom:1px solid #dce3ec;margin-bottom:18px}.brand-icon{width:42px;height:42px;background:#fff;border:1px solid #e5eaf1;border-radius:13px;display:grid;place-items:center;padding:4px;overflow:hidden;color:#ef812c}.brand-icon img{width:100%;height:100%;object-fit:contain;border-radius:9px}
+.brand strong{font-size:16px;letter-spacing:1px;color:#24323a}.brand small{display:block;color:#697789;font-size:10px;margin-top:3px}
+.nav-label{font-size:10px;color:#7b8796;text-transform:uppercase;letter-spacing:1.2px;padding:13px 12px 7px;font-weight:800}
+.nav-link{color:#465467;border-radius:10px;padding:11px 12px;display:flex;gap:12px;align-items:center;margin:3px 0;text-decoration:none;cursor:pointer;font-weight:600;font-size:12px;transition:background .18s ease,color .18s ease}
+.nav-link i{width:18px;text-align:center;color:#ef812c}.nav-link:hover{background:#fff;color:#c9651d}.nav-link:hover i{color:#c9651d}.nav-link.active{background:#fff0e4;color:#b95716;border-left:3px solid #ef812c;font-weight:800;box-shadow:0 3px 10px #ef812c12}.nav-link.active i{color:#c9651d}
+#sidebar .mt-4.pt-3{border-top:1px solid #dce3ec!important}
+#sidebar .nav-link[onclick="doLogout()"]{color:#a13d35}#sidebar .nav-link[onclick="doLogout()"] i{color:#c65349}#sidebar .nav-link[onclick="doLogout()"]:hover{background:#fff0ef;color:#9f3028}
+.main{margin-left:255px;min-height:100vh}.topbar{height:72px;background:white;border-bottom:1px solid #e8eeeb;display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:5}
+.content{padding:28px 30px}.page-title{font-size:23px;font-weight:800;color:#163d32;margin-bottom:5px}.muted{color:#84938d}.cardx{background:white;border:1px solid #e8eeeb;border-radius:16px;padding:20px;box-shadow:0 4px 16px #123a2a08}
+.stat{display:flex;justify-content:space-between;align-items:center}.stat-icon{width:46px;height:46px;border-radius:14px;background:#e8f5ef;color:var(--green);display:grid;place-items:center;font-size:19px}
+.stat-num{font-size:27px;font-weight:800;color:#123f31}.stat-label{color:#87958f;font-size:12px;margin-top:3px}
+.btn-primary{background:var(--green);border-color:var(--green)}.btn-primary:hover{background:var(--dark);border-color:var(--dark)}
+.table thead th{background:#f0f6f3;color:#466157;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:0;padding:13px;white-space:nowrap}
+.table tbody td{padding:12px 13px;vertical-align:middle;font-size:12px}.form-label{font-size:12px;font-weight:700;color:#52665d}.form-control,.form-select{font-size:13px;border-color:#dfe8e3;padding:10px 12px;border-radius:9px}
+.section{display:none}.section.active{display:block}.pill{background:#e8f5ef;color:var(--green);border-radius:30px;padding:5px 10px;font-size:10px;font-weight:700}
+.mobile-menu{display:none}.empty{text-align:center;padding:35px;color:#94a39c}
+@media(max-width:850px){.sidebar{transform:translateX(-100%);transition:.25s}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.mobile-menu{display:inline-block}.content{padding:20px 15px}.topbar{padding:0 16px}}
+</style>
+</head>
+<body>
+<div id="loginView" class="login-wrap">
+ <div class="login-card">
+  <section class="login-hero">
+   <div class="hero-copy">
+    <h2>Kelola nilai dan rapor santri dengan lebih mudah.</h2>
+    <div class="hero-underline"></div>
+    <p class="mt-4">Sistem informasi akademik terpadu untuk mendukung pengelolaan nilai, perkembangan belajar, dan rapor santri Dayah Babul Maghfirah.</p>
+   </div>
+   <div class="hero-art" aria-label="Slideshow foto santri">
+    <div class="hero-slideshow">
+     <img class="hero-slide active" src="https://cdn.phototourl.com/member/2026-11-20-26a15d55-ed1b-4308-a36d-3ffa4a21f25d.png" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="eager">
+     <img class="hero-slide" src="https://cdn.phototourl.com/member/2026-11-20-041be2bf-ec33-4ee2-8fe8-23306d5257df.png" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="lazy">
+     <img class="hero-slide" src="https://cdn.phototourl.com/member/2026-11-10-451f1fb7-5037-46e0-817e-e9d63e6e6c5b.jpg" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="lazy">
+     <img class="hero-slide" src="https://cdn.phototourl.com/member/2026-11-09-49db4b4d-84cd-46bf-8e94-b32248750348.jpg" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="lazy">
+     <img class="hero-slide" src="https://cdn.phototourl.com/member/2026-11-09-620d5f28-ac16-458c-b2fb-2c20ab6a263a.jpg" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="lazy">
+     <img class="hero-slide" src="https://cdn.phototourl.com/member/2026-11-09-bb7746d0-e6b0-4b82-b476-084b94f66c8b.jpg" alt="Foto kegiatan santri Dayah Babul Maghfirah" loading="lazy">
+    </div>
+   </div>
+   <div class="hero-foot">DAYAH BABUL MAGHFIRAH · SISTEM AKADEMIK SANTRI</div>
+  </section>
+  <section class="login-form-side">
+   <div class="login-form-inner">
+    <div class="login-brand"><span class="login-brand-icon"><img src="https://cdn.phototourl.com/member/2026-10-14-3d7b029b-1d76-4643-8716-33369ded29c5.png" alt="Logo SIRAS"></span><span>SIRAS</span></div>
+    <div class="login-heading"><h1>Sistem Rapor Santri</h1><p>Dayah Terpadu Babul Maghfirah Aceh</p></div>
+    <form id="loginForm">
+     <label class="form-label" for="username">Username</label>
+     <input id="username" class="form-control login-input mb-3" placeholder="Nama pengguna" autocomplete="username" required>
+     <label class="form-label" for="password">Password</label>
+     <div class="input-group login-password mb-4"><input id="password" type="password" class="form-control" placeholder="Kata sandi" autocomplete="current-password" required><button class="btn" type="button" onclick="togglePass()" aria-label="Tampilkan atau sembunyikan password"><i id="eyeIcon" class="fa-regular fa-eye-slash"></i></button></div>
+     <button class="btn login-submit w-100" id="loginBtn">Masuk Aplikasi <i class="fa-solid fa-arrow-right ms-2"></i></button>
+    </form>
+    <div class="login-divider">Pilih peran untuk masuk</div>
+    <div class="small text-center text-secondary mb-2" id="roleLoginHint">Pilih jenis akun, lalu masukkan username dan password.</div>
+    <div class="role-shortcuts">
+     <button type="button" class="role-shortcut" data-role="Admin"><i class="fa-solid fa-user-shield"></i><span>Admin</span></button>
+     <button type="button" class="role-shortcut" data-role="Guru Mapel"><i class="fa-solid fa-chalkboard-user"></i><span>Guru Mapel</span></button>
+     <button type="button" class="role-shortcut" data-role="Wali Kelas"><i class="fa-solid fa-user-tie"></i><span>Wali Kelas</span></button>
+     <button type="button" class="role-shortcut" data-role="Santri"><i class="fa-solid fa-user-graduate"></i><span>Santri</span></button>
+    </div>
+    <div class="login-note">SIRAS · Sistem Informasi Nilai dan Rapor Santri</div>
+   </div>
+  </section>
+ </div>
+</div>
+<div id="appView" class="app">
+ <aside id="sidebar" class="sidebar">
+  <div class="brand"><div class="brand-icon"><img src="https://cdn.phototourl.com/member/2026-10-14-3d7b029b-1d76-4643-8716-33369ded29c5.png" alt="Logo SIRAS"></div><div><strong>SIRAS</strong><small>Rapor Akademik Santri</small></div></div>
+  <div id="navArea"></div>
+  <div class="mt-4 pt-3" style="border-top:1px solid #ffffff22"><a class="nav-link" onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i> Keluar</a></div>
+ </aside>
+ <main class="main">
+  <header class="topbar"><div class="d-flex align-items-center gap-3"><button class="btn btn-light mobile-menu" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button><div><div class="fw-bold" id="topTitle">Dashboard</div><small class="text-secondary">Sistem Informasi Nilai dan Rapor Santri</small></div></div><div class="d-flex align-items-center gap-2"><div class="text-end"><div class="fw-bold small" id="userName"></div><small class="text-secondary" id="userRole"></small></div><div class="brand-mark mb-0" style="width:38px;height:38px;font-size:15px"><i class="fa-solid fa-user"></i></div></div></header>
+  <div class="content">
+   <section id="dashboard" class="section active"></section>
+   <section id="biodata" class="section"></section>
+   <section id="master" class="section"></section>
+   <section id="grades" class="section"></section>
+   <section id="homeroom" class="section"></section>
+   <section id="report" class="section"></section>
+   <section id="archive" class="section"></section>
+   <section id="leger" class="section"></section>
+   <section id="progress" class="section"></section>
+   <section id="settings" class="section"></section>
+  </div>
+ </main>
+</div>
+<div id="sirasLoading" aria-live="polite" aria-busy="true"><img class="loader-logo" src="https://cdn.phototourl.com/member/2026-10-14-3d7b029b-1d76-4643-8716-33369ded29c5.png" alt="Logo lembaga"><div class="loader-ring"></div><div class="loader-text">Mohon Tunggu...</div><div class="loader-sub">Sedang memproses data SIRAS</div></div>
+<script>
+const SUPABASE_URL='https://hdygqovbuupoizopejaq.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_PqWnYk19KyfhV3XbSAG01A_MvqnfnnZ';
+let TOKEN=sessionStorage.getItem('siras_token')||'', REFRESH_TOKEN=sessionStorage.getItem('siras_refresh_token')||'', USER=null, APPDATA={}, ACTIVE='dashboard', SELECTED_LOGIN_ROLE='';
+const $=id=>document.getElementById(id);
+let sirasLoadingCount=0;
+const SIRAS_LOADING_ACTIONS=new Set(['getHomeroomData','getHomeroomRecords','getLegerData','getReport','getGradeSheet','saveBiodataDayah','saveHomeroom','saveGrades','savePassword','createLegerPdf','createReportPdf','getReportArchive','saveRecord','changePassword','importRows','saveHomeroomBatch']);
+function showSirasLoading(){sirasLoadingCount++;const el=$('sirasLoading');if(el)el.classList.add('show')}
+function hideSirasLoading(){sirasLoadingCount=Math.max(0,sirasLoadingCount-1);if(!sirasLoadingCount){const el=$('sirasLoading');if(el)el.classList.remove('show')}}
+async function refreshSirasSession(){
+ if(!REFRESH_TOKEN)throw new Error('Sesi berakhir. Silakan login kembali.');
+ const res=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({refresh_token:REFRESH_TOKEN})});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok||!data.access_token)throw new Error('Sesi berakhir. Silakan login kembali.');
+ TOKEN=data.access_token;REFRESH_TOKEN=data.refresh_token||REFRESH_TOKEN;sessionStorage.setItem('siras_token',TOKEN);sessionStorage.setItem('siras_refresh_token',REFRESH_TOKEN);
+}
+async function callSirasApi(fn,args,retry=true){
+ if(SUPABASE_URL.includes('GANTI_PROJECT_REF')||SUPABASE_ANON_KEY.includes('GANTI_DENGAN'))throw new Error('Konfigurasi Supabase pada index.html belum diisi.');
+ if(fn==='login'){
+  const res=await fetch(`${SUPABASE_URL}/functions/v1/login-username`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY},body:JSON.stringify({username:args[0],password:args[1],expectedRole:args[2]||''})});
+  const data=await res.json().catch(()=>({}));if(!res.ok||!data.success)throw new Error(data.error||'Login gagal.');
+  TOKEN=data.session.access_token;REFRESH_TOKEN=data.session.refresh_token||'';sessionStorage.setItem('siras_token',TOKEN);sessionStorage.setItem('siras_refresh_token',REFRESH_TOKEN);
+  return {token:TOKEN,user:data.user};
+ }
+ if(fn==='logout'){
+  try{await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:'POST',headers:{'apikey':SUPABASE_ANON_KEY,'Authorization':`Bearer ${TOKEN}`}})}catch(e){}
+  return true;
+ }
+ const send=()=>fetch(`${SUPABASE_URL}/functions/v1/siras-api`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':`Bearer ${TOKEN}`},body:JSON.stringify({action:fn,args:args.slice(1)})});
+ let res=await send();if(res.status===401&&retry){await refreshSirasSession();res=await send();}
+ const data=await res.json().catch(()=>({}));if(!res.ok||!data.success)throw new Error(data.error||`Permintaan ${fn} gagal.`);return data.data;
+}
+function gas(fn,...args){const useLoader=SIRAS_LOADING_ACTIONS.has(fn);if(useLoader)showSirasLoading();return callSirasApi(fn,args).finally(()=>{if(useLoader)hideSirasLoading()})}
+function blobToBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Gagal membaca PDF.'));reader.readAsDataURL(blob)})}
+async function renderElementToPdfBase64(element,orientation='portrait'){
+ if(typeof html2pdf==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.');
+ const worker=html2pdf().set({margin:0,filename:'SIRAS.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:orientation==='landscape'?'a3':'a4',orientation,compress:true},pagebreak:{mode:['css','legacy']}}).from(element).outputPdf('blob');
+ const blob=await worker;return {blob,base64:await blobToBase64(blob)};
+}
+function alertError(e){Swal.fire({icon:'error',title:'Terjadi Kesalahan',text:e.message||String(e)})}
+function togglePass(){const p=$('password');p.type=p.type==='password'?'text':'password';$('eyeIcon').className=p.type==='password'?'fa-regular fa-eye':'fa-regular fa-eye-slash'}
+document.querySelectorAll('.role-shortcut[data-role]').forEach(btn=>btn.addEventListener('click',()=>{SELECTED_LOGIN_ROLE=btn.dataset.role;document.querySelectorAll('.role-shortcut').forEach(x=>x.classList.toggle('selected',x===btn));$('roleLoginHint').textContent='Login sebagai '+SELECTED_LOGIN_ROLE+'. Masukkan username dan password akun tersebut.';$('username').focus()}));
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginBtn').disabled=true;$('loginBtn').innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Memeriksa...';try{const r=await gas('login',$('username').value,$('password').value,SELECTED_LOGIN_ROLE);TOKEN=r.token;USER=r.user;sessionStorage.setItem('siras_token',TOKEN);await startApp()}catch(err){alertError(err)}finally{$('loginBtn').disabled=false;$('loginBtn').innerHTML='Masuk Aplikasi <i class="fa-solid fa-arrow-right ms-2"></i>'}});
+async function startApp(){try{APPDATA=await gas('getAppData',TOKEN);USER=APPDATA.user;$('loginView').style.display='none';$('appView').style.display='block';$('userName').textContent=USER.nama;$('userRole').textContent=USER.role;buildNav();renderDashboard();navigate('dashboard')}catch(e){sessionStorage.removeItem('siras_token');sessionStorage.removeItem('siras_refresh_token');TOKEN='';REFRESH_TOKEN='';$('loginView').style.display='grid';$('appView').style.display='none';if(e.message!=='Sesi berakhir. Silakan login kembali.')alertError(e)}}
+function buildNav(){const menus={Admin:[['dashboard','Dashboard','fa-chart-pie'],['santri','Data Santri','fa-users'],['guru_mapel','Guru Mata Pelajaran','fa-user-tie'],['guru_wali','Wali Kelas','fa-user-tie'],['kelas','Data Kelas','fa-school'],['tahun','Tahun Ajaran','fa-calendar-check'],['mapel','Mata Pelajaran','fa-book'],['jadwal','Jadwal Mengajar','fa-calendar-days'],['users','Manajemen Akun','fa-user-lock'],['grades','Input Nilai','fa-pen-to-square'],['progress','Progres Pengisian Nilai','fa-chart-line'],['homeroom','Absensi & Catatan','fa-clipboard-check'],['leger','Cetak Leger Nilai','fa-table-list'],['archive','Arsip Rapor','fa-box-archive'],['settings','Pengaturan','fa-gear']], 'Guru Mapel':[['dashboard','Dashboard Guru','fa-chart-pie'],['grades','Mata Pelajaran','fa-book'],['settings','Pengaturan Akun','fa-gear']], 'Wali Kelas':[['dashboard','Dashboard Wali Kelas','fa-chart-pie'],['biodata','Biodata Dayah','fa-building-columns'],['grades','Mata Pelajaran & Input Nilai','fa-pen-to-square'],['homeroom','Absensi & Catatan','fa-clipboard-check'],['leger','Cetak Leger Nilai','fa-table-list'],['report','Cetak Rapor','fa-file-pdf'],['archive','Arsip Rapor','fa-box-archive'],['settings','Pengaturan Akun','fa-gear']], 'Santri':[['dashboard','Dashboard Santri','fa-chart-pie'],['report','Rapor Saya','fa-file-pdf'],['settings','Pengaturan Akun','fa-gear']]};$('navArea').innerHTML='<div class="nav-label">Menu Utama</div>'+(menus[USER.role]||[]).map(m=>`<a class="nav-link" data-page="${m[0]}" onclick="navigate('${m[0]}','${m[1]}')"><i class="fa-solid ${m[2]}"></i>${m[1]}</a>`).join('')}
+function navigate(page,title){ACTIVE=page;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));$(page==='santri'||page==='guru_mapel'||page==='guru_wali'||page==='kelas'||page==='tahun'||page==='mapel'||page==='jadwal'||page==='users'?'master':page).classList.add('active');$('topTitle').textContent=title||({dashboard:'Dashboard',grades:'Input Nilai',progress:'Progres Pengisian Nilai',homeroom:'Absensi & Catatan',report:'Rapor',leger:'Cetak Leger Nilai',archive:'Arsip Rapor',settings:'Pengaturan'}[page]||title||'Dashboard');document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(innerWidth<850)$('sidebar').classList.remove('open');if(page==='biodata')renderBiodataDayah();if(page==='archive')renderArchive();if(page==='grades')renderGrades();if(page==='leger')renderLeger();if(page==='homeroom')renderHomeroom();if(page==='report')renderReport();if(page==='progress')renderProgress();if(page==='users')renderUsers();else if(page==='settings')renderSettings();else if(['santri','guru_mapel','guru_wali','kelas','tahun','mapel','jadwal'].includes(page))renderMaster(page)}
+function toggleSidebar(){$('sidebar').classList.toggle('open')}
+let dashboardCharts=[];
+async function renderDashboard(){
+ dashboardCharts.forEach(c=>{try{c.destroy()}catch(e){}});dashboardCharts=[];
+ $('dashboard').innerHTML=`<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3"><div><div class="page-title">Assalamu’alaikum, ${esc(USER.nama)}</div><div class="muted">Ringkasan akademik berdasarkan data SIRAS.</div></div><button class="btn btn-outline-success btn-sm" onclick="renderDashboard()"><i class="fa fa-rotate me-1"></i>Perbarui</button></div><div id="dashContent"><div class="empty">Memuat statistik...</div></div>`;
+ await loadDashboardData();
+}
+async function loadDashboardData(){
+ dashboardCharts.forEach(c=>{try{c.destroy()}catch(e){}});dashboardCharts=[];
+ try{
+  const d=await gas('getDashboardData',TOKEN,{});window.dashboardData=d;
+  const s=d.summary||{}, isStudent=USER.role==='Santri';
+  const cards=isStudent?[["Rata-rata Nilai",s.rata,"fa-chart-line"],["Mata Pelajaran",s.mapel,"fa-book"],["Jumlah Entri Nilai",s.entri,"fa-clipboard-check"],["Kehadiran",`${s.absensi.sakit+s.absensi.izin+s.absensi.alpa} hari`,'fa-calendar-check']]:
+   USER.role==='Admin'?[["Santri Aktif",s.santri,'fa-users'],["Guru",s.guru,'fa-user-tie'],["Kelas",s.kelas,'fa-school'],["Mata Pelajaran",s.mapel,'fa-book'],["Rata-rata Nilai",s.rata,'fa-chart-line'],["Progres Nilai",s.progres+'%','fa-list-check']]:
+   USER.role==='Guru Mapel'?[["Santri Diampu",s.santri,'fa-users'],["Rata-rata Nilai",s.rata,'fa-chart-line'],["Entri Nilai",s.entri,'fa-clipboard-check'],["Di Bawah KKM",s.diBawahKKM,'fa-triangle-exclamation']]:[["Jumlah Santri",s.santri,'fa-users'],["Rata-rata Kelas",s.rata,'fa-chart-line'],["Progres Nilai",s.progres+'%','fa-list-check'],["Jumlah Kelas",s.kelas,'fa-school'],["Catatan Perkembangan",s.catatanTerisi,'fa-note-sticky']];
+  const cardHtml=cards.map(c=>`<div class="col-6 col-xl-3"><div class="cardx stat h-100"><div><div class="stat-num">${c[1]??0}</div><div class="stat-label">${c[0]}</div></div><div class="stat-icon"><i class="fa-solid ${c[2]}"></i></div></div></div>`).join('');
+  let charts='';
+  if(!isStudent) charts=`<div class="row g-3 mt-1"><div class="col-lg-6"><div class="cardx h-100"><h6 class="fw-bold">Rata-rata Nilai per Kelas</h6><canvas id="chartClass" height="190"></canvas></div></div><div class="col-lg-6"><div class="cardx h-100"><h6 class="fw-bold">Progres Pengisian Nilai</h6><canvas id="chartProgress" height="190"></canvas></div></div>${USER.role==='Admin'?'<div class="col-lg-6"><div class="cardx h-100"><h6 class="fw-bold">Kelengkapan Rapor</h6><canvas id="chartReport" height="190"></canvas></div></div>':''}</div>`;
+  if(isStudent)charts='';
+  const reportHistory=isStudent?`<div class="cardx mt-3"><h6 class="fw-bold mb-3">Riwayat Rapor</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tahun Ajaran</th><th>Semester</th><th>Status</th></tr></thead><tbody>${(d.reportHistory||[]).map(x=>`<tr><td>${esc(x.tahun)}</td><td>${esc(x.semester==='1'?'Ganjil':'Genap')}</td><td>${esc(x.status||'Belum tersedia')}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada riwayat rapor.</td></tr>'}</tbody></table></div></div>`:'';
+  const teacherTable=USER.role==='Admin'?`<div class="cardx mt-3"><h6 class="fw-bold mb-3">Progres Pengisian Nilai Guru</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Guru</th><th>Kelas</th><th>Mata Pelajaran</th><th>Entri</th><th>Progres</th></tr></thead><tbody>${(d.teacherProgress||[]).map(x=>`<tr><td>${esc(x.guru)}</td><td>${esc(x.kelas)}</td><td>${esc(x.mapel)}</td><td>${x.terisi}/${x.total}</td><td>${x.progres}%</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada jadwal mengajar.</td></tr>'}</tbody></table></div></div>`:'';
+  const ranking=(USER.role==='Admin'||USER.role==='Wali Kelas')?`<div class="cardx mt-3"><h6 class="fw-bold mb-3">Peringkat Santri</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>No</th><th>Nama Santri</th><th>NIS</th><th>Kelas</th><th>Rata-rata</th></tr></thead><tbody>${(d.rankings||[]).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nama)}</td><td>${esc(r.nis)}</td><td>${esc(r.kelas)}</td><td>${esc(r.rata)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada nilai.</td></tr>'}</tbody></table></div></div>`:'';
+  const studentTable=isStudent?`<div class="cardx mt-3"><h6 class="fw-bold mb-2">Hasil Belajar Mata Pelajaran</h6><div class="small muted mb-2">Status kenaikan kelas: <b>${esc(d.profile?.promotionStatus||'Belum diputuskan')}</b></div><div class="table-responsive"><table class="table"><thead><tr><th>Mata Pelajaran</th><th>Nilai</th><th>KKM</th><th>Predikat</th></tr></thead><tbody>${(d.subjectResults||[]).map(x=>`<tr><td>${esc(x.mapel)}</td><td>${esc(x.nilai)}</td><td>${esc(x.kkm)}</td><td>${esc(x.predikat)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Belum ada nilai.</td></tr>'}</tbody></table></div></div>`:'';
+  $('dashContent').innerHTML=`<div class="row g-3">${cardHtml}</div>${charts}${studentTable}${reportHistory}${teacherTable}${ranking}`;
+  if(!isStudent){
+   const make=(id,type,labels,values)=>{const el=$(id);if(!el)return;dashboardCharts.push(new Chart(el,{type,data:{labels,datasets:[{label:'Jumlah/Nilai',data:values,borderWidth:2,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:type==='doughnut'}},scales:type==='doughnut'?{}:{y:{beginAtZero:true}}}}));};
+   make('chartClass','bar',(d.charts.classAverages||[]).map(x=>x.label),(d.charts.classAverages||[]).map(x=>x.value));
+   make('chartProgress','doughnut',(d.charts.progress||[]).map(x=>x.label),(d.charts.progress||[]).map(x=>x.value));
+   if(USER.role==='Admin')make('chartReport','doughnut',(d.charts.report||[]).map(x=>x.label),(d.charts.report||[]).map(x=>x.value));
+  }
+ }catch(e){$('dashContent').innerHTML=`<div class="alert alert-danger">${esc(e.message||e)}</div>`}
+}
+
+function renderUsers(){
+ const rows=APPDATA.users||[];
+ $('master').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><div class="page-title">Manajemen Akun</div><div class="muted">Buat dan kelola username serta password Admin, Guru Mapel, Wali Kelas, dan Santri.</div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-success btn-sm" onclick="downloadTemplate('users')"><i class="fa fa-download me-1"></i>Template Excel</button><label class="btn btn-outline-secondary btn-sm mb-0"><i class="fa fa-file-import me-1"></i>Impor Excel<input type="file" hidden accept=".xlsx,.xls,.csv" onchange="importExcel(event,'users')"></label><button class="btn btn-primary btn-sm" onclick="openUserForm()"><i class="fa fa-plus me-1"></i>Tambah Akun</button></div></div><div class="cardx"><div class="d-flex justify-content-between mb-3"><input class="form-control" style="max-width:300px" placeholder="Cari username / nama / peran..." oninput="filterTable(this,'usersTable')"></div><div class="table-responsive"><table class="table table-hover" id="usersTable"><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Data Terkait</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Username)}</td><td>${esc(r.Nama)}</td><td>${esc(r.Role)}</td><td>${esc(displayUserRef(r))}</td><td>${esc(r.Status)}</td><td><button class="btn btn-sm btn-light" onclick='openUserForm(${JSON.stringify(r).replace(/'/g,"&#39;")})'><i class="fa fa-pen"></i></button> <button class="btn btn-sm btn-light text-danger" onclick="removeUser('${r.ID}')"><i class="fa fa-trash"></i></button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Belum ada akun tambahan. Silakan klik Tambah Akun.</td></tr>'}</tbody></table></div></div>`;
+}
+function openUserForm(row={}){
+ const roles=['Admin','Guru Mapel','Wali Kelas','Santri'];
+ const refOptions=()=>{const role=$('uRole').value;let arr=role==='Santri'?(APPDATA.santri||[]):(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()===(role==='Wali Kelas'?'Wali Kelas':'Guru Mata Pelajaran'));$('uRef').innerHTML='<option value="">'+(role==='Admin'?'Tidak ada relasi': 'Pilih '+(role==='Santri'?'santri':role==='Wali Kelas'?'wali kelas':'guru mata pelajaran'))+'</option>'+arr.map(x=>`<option value="${x.ID}">${esc(x.Nama)} (${esc(role==='Santri'?x.NIS:x.NIP||'-')})</option>`).join('');$('uRef').value=row.RefID||'';$('uRefWrap').style.display=role==='Admin'?'none':'block';};
+ const html=`<div class="text-start"><label class="form-label mt-2">Nama Lengkap</label><input id="uNama" class="form-control" value="${esc(row.Nama||'')}" placeholder="Nama pengguna"><label class="form-label mt-2">Username</label><input id="uUsername" class="form-control" value="${esc(row.Username||'')}" placeholder="Username untuk login"><label class="form-label mt-2">Peran / Hak Akses</label><select id="uRole" class="form-select">${roles.map(x=>`<option ${row.Role===x?'selected':''}>${x}</option>`).join('')}</select><div id="uRefWrap"><label class="form-label mt-2">Hubungkan dengan Data</label><select id="uRef" class="form-select"></select><small class="text-muted">Guru Mapel/Wali Kelas dihubungkan ke data Guru. Santri dihubungkan ke data Santri.</small></div><label class="form-label mt-2">${row.ID?'Password Baru (kosongkan jika tidak diubah)':'Password'}</label><input id="uPassword" type="password" class="form-control" placeholder="Minimal 8 karakter" ${row.ID?'':'required'}><label class="form-label mt-2">Status</label><select id="uStatus" class="form-select"><option ${!row.Status||row.Status==='Aktif'?'selected':''}>Aktif</option><option ${row.Status==='Nonaktif'?'selected':''}>Nonaktif</option></select></div>`;
+ Swal.fire({title:row.ID?'Edit Akun':'Tambah Akun Pengguna',html,width:560,showCancelButton:true,confirmButtonText:'Simpan Akun',cancelButtonText:'Batal',didOpen:()=>{$('uRole').addEventListener('change',refOptions);refOptions()},preConfirm:()=>{const role=$('uRole').value,pass=$('uPassword').value;if(!$('uNama').value.trim()||!$('uUsername').value.trim()){Swal.showValidationMessage('Nama dan username wajib diisi.');return false}if(!row.ID&&pass.length<8){Swal.showValidationMessage('Password minimal 8 karakter.');return false}if(role!=='Admin'&&!$('uRef').value){Swal.showValidationMessage('Pilih data Guru atau Santri yang akan dihubungkan.');return false}return {ID:row.ID||'',Nama:$('uNama').value.trim(),Username:$('uUsername').value.trim(),Role:role,RefID:role==='Admin'?'':$('uRef').value,Password:pass,Status:$('uStatus').value}}}).then(async x=>{if(!x.isConfirmed)return;try{await gas('saveRecord',TOKEN,'Users',x.value);await refreshData();renderUsers();Swal.fire('Berhasil','Akun pengguna berhasil disimpan.','success')}catch(e){alertError(e)}})
+}
+async function removeUser(id){const ok=await Swal.fire({title:'Hapus akun?',text:'Pengguna tidak dapat login lagi setelah akun dihapus.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,'Users',id);await refreshData();renderUsers()}catch(e){alertError(e)}}
+const masterConfig={
+ santri:{sheet:'Santri',title:'Data Santri',fields:[['NIS','NIS'],['NISN','NISN'],['Nama','Nama Santri'],['JK','Jenis Kelamin'],['TempatLahir','Tempat Lahir'],['TanggalLahir','Tanggal Lahir'],['NamaOrtu','Nama Orang Tua'],['Alamat','Alamat'],['KelasID','Kelas']],cols:['NIS','NISN','Nama','JK','KelasID','Status']},
+ guru_mapel:{sheet:'Guru',title:'Guru Mata Pelajaran',category:'Guru Mata Pelajaran',fields:[['NIP','NIP'],['Nama','Nama Lengkap'],['JK','Jenis Kelamin'],['NoHP','Nomor HP']],cols:['NIP','Nama','JK','NoHP','Status']},
+ guru_wali:{sheet:'Guru',title:'Wali Kelas',category:'Wali Kelas',fields:[['NIP','NIP'],['Nama','Nama Lengkap'],['JK','Jenis Kelamin'],['NoHP','Nomor HP']],cols:['NIP','Nama','JK','NoHP','Status']},
+ kelas:{sheet:'Kelas',title:'Data Kelas',fields:[['NamaKelas','Nama Kelas'],['Tingkat','Tingkat'],['WaliKelasID','Wali Kelas'],['TahunAjaranID','Tahun Ajaran']],cols:['NamaKelas','Tingkat','WaliKelasID','TahunAjaranID','Status'],labels:{WaliKelasID:'Wali Kelas',TahunAjaranID:'Tahun Ajaran'}},
+ tahun:{sheet:'Tahun_Ajaran',title:'Data Tahun Ajaran',fields:[['TahunAjaran','Tahun Ajaran'],['SemesterAktif','Semester Aktif']],cols:['TahunAjaran','SemesterAktif','Status']},
+ mapel:{sheet:'Mata_Pelajaran',title:'Mata Pelajaran per Kelas',fields:[['KelasID','Kelas'],['KodeMapel','Kode Mapel'],['NamaMapel','Nama Mata Pelajaran'],['Kelompok','Kelompok'],['KKM','KKM'],['Kehadiran','Kehadiran'],['Ulangan','Ulangan'],['UjianAkhir','Ujian Akhir']],cols:['KelasID','KodeMapel','NamaMapel','Kelompok','KKM','Kehadiran','Ulangan','UjianAkhir','Status'],labels:{KelasID:'Kelas'}},
+ jadwal:{sheet:'Jadwal_Mengajar',title:'Jadwal Mengajar',fields:[['GuruID','Guru'],['MapelID','Mata Pelajaran'],['KelasID','Kelas'],['TahunAjaranID','Tahun Ajaran'],['Semester','Semester']],cols:['GuruID','MapelID','KelasID','TahunAjaranID','Semester','Status']}
+};
+function getMasterRows(type){
+ if(type==='guru_mapel'||type==='guru_wali') {
+   const category=masterConfig[type].category;
+   return (APPDATA.guru||[]).filter(r=>String(r.Kategori||'').trim()===category);
+ }
+ return APPDATA[type==='santri'?'santri':type==='kelas'?'kelas':type==='tahun'?'tahun':type==='mapel'?'mapel':'jadwal']||[];
+}
+// Tampilkan nama relasi, bukan kode ID. ID asli tetap disimpan di database.
+function displayMasterCell(type,row,key){
+ const raw=row[key]??'';
+ if(!raw && /ID$/.test(key)) return '-';
+ if(key==='KelasID'){
+   const kelas=(APPDATA.kelas||[]).find(x=>String(x.ID)===String(raw));
+   return kelas ? kelas.NamaKelas : (raw ? 'Kelas tidak ditemukan' : '-');
+ }
+ if(key==='WaliKelasID' || key==='GuruID'){
+   const guru=(APPDATA.guru||[]).find(x=>String(x.ID)===String(raw));
+   return guru ? guru.Nama : (raw ? 'Guru tidak ditemukan' : '-');
+ }
+ if(key==='TahunAjaranID'){
+   const tahun=(APPDATA.tahun||[]).find(x=>String(x.ID)===String(raw));
+   return tahun ? tahun.TahunAjaran : (raw ? 'Tahun ajaran tidak ditemukan' : '-');
+ }
+ if(key==='MapelID'){
+   const mapel=(APPDATA.mapel||[]).find(x=>String(x.ID)===String(raw));
+   return mapel ? mapel.NamaMapel : (raw ? 'Mata pelajaran tidak ditemukan' : '-');
+ }
+ return raw;
+}
+function displayUserRef(row){
+ const list=row.Role==='Santri'?(APPDATA.santri||[]):(APPDATA.guru||[]);
+ const ref=list.find(x=>String(x.ID)===String(row.RefID||''));
+ return ref ? ref.Nama : (row.Role==='Admin' ? '-' : 'Data terkait tidak ditemukan');
+}
+function renderMaster(type){
+ const c=masterConfig[type];if(!c)return;const rows=getMasterRows(type);
+ const classFilter=type==='santri'?`<select id="santriClassFilter" class="form-select" style="max-width:220px" onchange="filterMasterRows()"><option value="">Semua Kelas</option>${(APPDATA.kelas||[]).map(k=>`<option value="${esc(k.ID)}">${esc(k.NamaKelas)}</option>`).join('')}</select>`:'';
+ const showImport=['santri','guru_mapel','guru_wali','kelas','tahun','mapel','jadwal'].includes(type);
+ $('master').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div><div class="page-title">${c.title}</div><div class="muted">Kelola data ${c.title.toLowerCase()}.</div></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-success btn-sm" onclick="downloadTemplate('${type}')"><i class="fa fa-download me-1"></i>Template Excel</button>${showImport?`<label class="btn btn-outline-secondary btn-sm mb-0"><i class="fa fa-file-import me-1"></i>Impor Excel<input type="file" hidden accept=".xlsx,.xls,.csv" onchange="importExcel(event,'${type}')"></label>`:''}<button class="btn btn-primary btn-sm" onclick="openMasterForm('${type}')"><i class="fa fa-plus me-1"></i>Tambah Data</button></div></div><div class="cardx"><div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><input class="form-control" style="max-width:280px" placeholder="Cari data..." oninput="filterMasterRows()">${classFilter}</div><div class="table-responsive"><table class="table table-hover" id="masterTable"><thead><tr>${c.cols.map(x=>`<th>${c.labels?.[x]||x}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>${rows.map(r=>`<tr data-kelas="${esc(String(r.KelasID||''))}">${c.cols.map(k=>`<td>${esc(displayMasterCell(type,r,k))}</td>`).join('')}<td><button class="btn btn-sm btn-light" onclick='openMasterForm("${type}",${JSON.stringify(r).replace(/'/g,"&#39;")})'><i class="fa fa-pen"></i></button> <button class="btn btn-sm btn-light text-danger" onclick="removeMaster('${type}','${r.ID}')"><i class="fa fa-trash"></i></button></td></tr>`).join('')||`<tr><td colspan="${c.cols.length+1}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div></div>${type==='mapel'?'<div class="small muted mt-2">Setiap data mata pelajaran harus dihubungkan dengan satu kelas. Pastikan menu Data Kelas sudah memuat Kelas I, Kelas II, Kelas III, Kelas IV, Kelas V, dan Kelas VI. Mata pelajaran yang sama dapat dibuat kembali untuk kelas lain. Guru dan wali kelas hanya melihat mata pelajaran sesuai kelasnya.</div>':type==='kelas'?'<div class="small muted mt-2">Wali Kelas dan Tahun Ajaran ditampilkan berdasarkan nama; relasi tersimpan otomatis oleh sistem.</div>':type==='tahun'?'<div class="small muted mt-2">Tahun ajaran dikelola di sini dan dapat dipilih pada Data Kelas serta Jadwal Mengajar.</div>':''}`;
+}
+function applySantriClassFilter(){filterMasterRows()}
+function filterMasterRows(){const id=$('santriClassFilter')?.value||'',q=(document.querySelector('#masterTable')?.closest('.cardx')?.querySelector('input[placeholder="Cari data..."]')?.value||'').toLowerCase();document.querySelectorAll('#masterTable tbody tr[data-kelas]').forEach(tr=>{const classMatch=!id||String(tr.dataset.kelas)===String(id);const textMatch=!q||tr.innerText.toLowerCase().includes(q);tr.style.display=classMatch&&textMatch?'':'none';});}
+function openMasterForm(type,row={}){
+ const c=masterConfig[type];let html='<div class="text-start">';
+ c.fields.forEach(([k,label])=>{
+  let val=row[k]??'';let opts=null;
+  if(k==='KelasID')opts=APPDATA.kelas||[];
+  if(k==='WaliKelasID')opts=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Wali Kelas');
+  if(k==='TahunAjaranID')opts=APPDATA.tahun||[];
+  if(k==='GuruID')opts=(APPDATA.guru||[]).filter(g=>String(g.Kategori||'').trim()==='Guru Mata Pelajaran');
+  if(k==='MapelID')opts=(APPDATA.mapel||[]).filter(m=>type!=='jadwal'||!row.KelasID||String(m.KelasID)===String(row.KelasID));
+  if(k==='JK')html+=`<label class="form-label mt-2">${label}</label><select id="f_${k}" class="form-select"><option value="">Pilih</option><option value="Laki-laki" ${val==='Laki-laki'?'selected':''}>Laki-laki</option><option value="Perempuan" ${val==='Perempuan'?'selected':''}>Perempuan</option></select>`;
+  else if(opts)html+=`<label class="form-label mt-2">${label}</label><select id="f_${k}" class="form-select"><option value="">Pilih ${label}</option>${opts.map(x=>`<option value="${esc(x.ID)}" ${String(val)===String(x.ID)?'selected':''}>${esc(x.Nama||x.NamaKelas||x.NamaMapel||x.TahunAjaran||'')}</option>`).join('')}</select>`;
+  else html+=`<label class="form-label mt-2">${label}</label><input id="f_${k}" class="form-control" value="${esc(val)}">`;
+ });
+ html+='</div>';
+ Swal.fire({title:row.ID?'Edit Data':'Tambah Data',html,width:600,showCancelButton:true,confirmButtonText:'Simpan',didOpen:()=>{
+  if(type==='jadwal' && $('f_KelasID') && $('f_MapelID')){
+   const subjectSelect=$('f_MapelID');
+   const selected=String(row.MapelID||subjectSelect.value||'');
+   const refreshSubjects=()=>{
+    const classId=$('f_KelasID').value;
+    const list=(APPDATA.mapel||[]).filter(m=>String(m.KelasID)===String(classId));
+    subjectSelect.innerHTML='<option value="">Pilih Mata Pelajaran</option>'+list.map(m=>`<option value="${esc(m.ID)}">${esc(m.NamaMapel)} · ${esc(m.KodeMapel)}</option>`).join('');
+    if(list.some(m=>String(m.ID)===selected))subjectSelect.value=selected;
+   };
+   $('f_KelasID').addEventListener('change',()=>{refreshSubjects();subjectSelect.value='';});
+   refreshSubjects();
+  }
+ },preConfirm:()=>{
+  const o={ID:row.ID||'',Status:row.Status||'Aktif'};
+  c.fields.forEach(([k])=>o[k]=$('f_'+k).value);
+  if(c.category)o.Kategori=c.category;
+  if(type==='mapel'&&!o.KelasID){Swal.showValidationMessage('Pilih kelas untuk mata pelajaran ini.');return false;}
+  if(type==='jadwal'&&(!o.KelasID||!o.MapelID)){Swal.showValidationMessage('Pilih kelas dan mata pelajaran yang sesuai.');return false;}
+  return o;
+ }}).then(async x=>{if(x.isConfirmed)try{await gas('saveRecord',TOKEN,c.sheet,x.value);await refreshData();renderMaster(type);Swal.fire('Berhasil','Data tersimpan.','success')}catch(e){alertError(e)}});
+}
+
+async function removeMaster(type,id){const ok=await Swal.fire({title:'Hapus data?',text:'Data yang dihapus tidak dapat dikembalikan.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus'});if(!ok.isConfirmed)return;try{await gas('deleteRecord',TOKEN,masterConfig[type].sheet,id);await refreshData();renderMaster(type)}catch(e){alertError(e)}}
+async function refreshData(){APPDATA=await gas('getAppData',TOKEN)}
+function filterTable(input,id){const q=input.value.toLowerCase();document.querySelectorAll('#'+id+' tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?'':'none')}
+function downloadTemplate(type){
+ const c=masterConfig[type];let headers=[],data=[];
+ if(type==='users'){headers=['Username','Password','Nama','Role','RefID','Status'];data=[];}
+ else if(type==='kelas'){headers=['NamaKelas','Tingkat','WaliKelasID','TahunAjaranID','Status'];data=[['VII A','VII','ISI_ID_GURU_WALI','ISI_ID_TAHUN_AJARAN','Aktif'],['VII B','VII','ISI_ID_GURU_WALI','ISI_ID_TAHUN_AJARAN','Aktif'],['VII C','VII','ISI_ID_GURU_WALI','ISI_ID_TAHUN_AJARAN','Aktif']];}
+ else if(type==='guru_mapel'||type==='guru_wali'){headers=['NIP','Nama','JK','NoHP','Status'];data=[];}
+ else {headers=c.fields.map(x=>x[0]).concat(['Status']);const samples={santri:['2026001','0123456789','Ahmad Fauzan','Laki-laki','Banda Aceh','2012-05-10','Bapak Abdullah','Banda Aceh','ISI_ID_KELAS','Aktif'],mapel:['ISI_ID_KELAS','PAI','Pendidikan Agama Islam','Wajib',75,30,30,40,'Aktif'],jadwal:['ISI_ID_GURU','ISI_ID_MAPEL','ISI_ID_KELAS','ISI_ID_TAHUN_AJARAN',1,'Aktif'],tahun:['2026/2027',1,'Aktif']};data=[samples[type]||[]];}
+ const ws=XLSX.utils.aoa_to_sheet([headers,...data]);ws['!cols']=headers.map(()=>({wch:24}));
+ if(type==='kelas'){XLSX.utils.sheet_add_aoa(ws,[['PETUNJUK PENGISIAN'],['WaliKelasID: gunakan ID guru dari menu Data Guru > Wali Kelas.'],['TahunAjaranID: gunakan ID dari data Tahun Ajaran pada database/aplikasi.'],['Hapus atau ganti tiga baris contoh sebelum impor; contoh bukan data database.']],{origin:'A6'});}
+ if(type==='mapel'){XLSX.utils.sheet_add_aoa(ws,[['PETUNJUK PENGISIAN'],['KelasID wajib diisi dengan ID kelas dari menu Data Kelas.'],['Satu baris mata pelajaran hanya untuk satu kelas. Untuk mapel yang sama di kelas lain, buat baris baru dengan KelasID berbeda.'],['Ganti ISI_ID_KELAS pada contoh dengan ID kelas yang benar sebelum impor.']],{origin:'A6'});}
+ if(type==='users'){XLSX.utils.sheet_add_aoa(ws,[['PETUNJUK: Password minimal 8 karakter; Role: Admin, Guru Mapel, Wali Kelas, atau Santri. RefID adalah ID Guru/Santri sesuai Role. Ganti password contoh sebelum impor.']],{origin:'A6'});}
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Data');XLSX.writeFile(wb,'Template_SIRAS_'+type+'.xlsx');
+}
+async function importExcel(ev,type){
+ const file=ev.target.files[0];if(!file)return;
+ Swal.fire({title:'Sedang mengimpor data...',html:'Memeriksa kolom, duplikasi, dan ID referensi sebelum menyimpan ke Google Sheets.',allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
+ try{
+  const data=await file.arrayBuffer(),wb=XLSX.read(data,{type:'array',cellDates:false}),sheet=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});if(!rows.length)throw new Error('Template tidak memiliki baris data.');
+  if(type==='kelas') {
+    const placeholders=['ISI_ID_GURU_WALI','ISI_ID_TAHUN_AJARAN'];
+    const usable=rows.filter(r=>!placeholders.includes(String(r.WaliKelasID||''))&&!placeholders.includes(String(r.TahunAjaranID||'')));
+    if(!usable.length)throw new Error('Baris contoh kelas belum diganti dengan ID yang benar. Contoh template tidak diimpor.');
+    rows.splice(0,rows.length,...usable);
+  }
+  const cfg=masterConfig[type];
+  const sheetName=type==='users'?'Users':cfg.sheet;
+  const category=cfg?.category||'';
+  const r=await gas('importRows',TOKEN,sheetName,rows,category);
+  await refreshData();if(type==='users')renderUsers();else renderMaster(type);
+  const detail=(r.errors||[]).map(x=>`Baris ${x.row}: ${esc(x.message)}`).join('<br>');
+  Swal.fire({icon:r.failed?'warning':'success',title:'Impor selesai',html:`<b>Berhasil:</b> ${r.success}<br><b>Gagal:</b> ${r.failed}`+(detail?'<hr class="my-2">'+detail:'')});
+ }catch(e){alertError(e)}finally{ev.target.value=''}
+}
+async function renderGrades(){
+ const wali=USER.role==='Wali Kelas';
+ $('grades').innerHTML=`<div class="page-title mb-1">Mata Pelajaran & Input Nilai</div><p class="muted mb-3">${wali?'Pilih mata pelajaran untuk melihat nilai yang telah diinput Guru Mapel. Wali Kelas dapat mengedit dan menyimpan koreksi nilai santri.':'Pilih mata pelajaran yang ditugaskan kepada Anda. Daftar nama santri pada kelas tersebut akan tampil untuk pengisian nilai.'}</p><div class="cardx"><div class="row g-2 mb-3"><div class="col-md-3"><label class="form-label">Kelas</label><select id="gClass" class="form-select"></select></div><div class="col-md-3"><label class="form-label">Mata Pelajaran</label><select id="gMapel" class="form-select"></select></div><div class="col-md-2"><label class="form-label">Tahun Ajaran</label><select id="gYear" class="form-select"></select></div><div class="col-md-2"><label class="form-label">Semester</label><select id="gSem" class="form-select"><option>1</option><option>2</option></select></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100" onclick="loadGradeRows()">Tampilkan</button></div></div><div id="gradeTable"></div></div>`;
+ try{
+  const o=await gas('getTeacherGradeOptions',TOKEN);window.gradeOptions=o;
+  $('gClass').innerHTML=(o.kelas||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaKelas)}</option>`).join('');
+  $('gClass').addEventListener('change',updateGradeMapelOptions);updateGradeMapelOptions();
+  $('gYear').innerHTML=(o.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('');
+  if(o.tahun&&o.tahun[0])$('gYear').value=o.tahun[0].ID;
+  if(!(o.kelas||[]).length)$('gradeTable').innerHTML='<div class="empty">Belum ada kelas yang ditugaskan kepada akun ini.</div>';
+ }catch(e){alertError(e)}
+}
+function updateGradeMapelOptions(){
+ const classId=$('gClass')?.value||'';const list=(window.gradeOptions?.mapel||[]).filter(x=>String(x.KelasID)===String(classId));
+ $('gMapel').innerHTML=list.length?list.map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaMapel)}</option>`).join(''):'<option value="">Belum ada mata pelajaran untuk kelas ini</option>';
+}
+
+async function loadGradeRows(){try{const c=$('gClass').value,m=$('gMapel').value,y=$('gYear').value,s=$('gSem').value;if(!c||!m){throw new Error('Belum ada mata pelajaran yang terdaftar pada kelas ini. Periksa menu Mata Pelajaran.')}const r=await gas('getGradeSheet',TOKEN,c,m,y,s);window.gradeMeta={kelasId:c,mapelId:m,tahunId:y,semester:s,kkm:r.mapel.KKM};$('gradeTable').innerHTML=`<div class="d-flex justify-content-between align-items-center mb-2"><span class="pill">${r.students.length} santri</span><div>${USER.role==='Wali Kelas'?'':`<button class="btn btn-outline-secondary btn-sm me-1" onclick="setGradeLock(false)">Buka Kunci</button><button class="btn btn-outline-warning btn-sm me-1" onclick="setGradeLock(true)">Kunci Nilai</button>`}<button class="btn btn-primary btn-sm" onclick="saveGradeRows()">${USER.role==='Wali Kelas'?'Simpan Koreksi':'Simpan Nilai'}</button></div></div><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Nilai Tugas/Kehadiran</th><th>Nilai Ulangan</th><th>Nilai Ujian Akhir</th><th>Nilai Akhir</th><th>Predikat</th></tr></thead><tbody>${r.students.map((x,i)=>`<tr data-id="${x.id}"><td>${i+1}</td><td>${esc(x.nis)}</td><td>${esc(x.nama)}</td>${['tugas','uts','uas'].map(k=>`<td><input class="form-control form-control-sm grade-${k}" type="number" min="0" max="100" value="${x[k]}" style="width:82px" oninput="calcGrade(this.closest('tr'))"></td>`).join('')}<td class="final">${x.akhir}</td><td class="pred">${x.predikat}</td></tr>`).join('')}</tbody></table></div>`}catch(e){alertError(e)}}
+function calcGrade(tr){const a=['tugas','uts','uas'].map(k=>tr.querySelector('.grade-'+k).value);if(a.some(x=>x==='')){tr.querySelector('.final').textContent='-';tr.querySelector('.pred').textContent='-';return}const n=Math.round((a[0]*.3+a[1]*.3+a[2]*.4)*100)/100;tr.querySelector('.final').textContent=n;tr.querySelector('.pred').textContent=n>=90?'A':n>=80?'B':n>=70?'C':n>=60?'D':'E'}
+async function saveGradeRows(){const rows=[...document.querySelectorAll('#gradeTable tbody tr')].map(tr=>({santriId:tr.dataset.id,Tugas:tr.querySelector('.grade-tugas').value,UTS:tr.querySelector('.grade-uts').value,UAS:tr.querySelector('.grade-uas').value}));try{await gas('saveGrades',TOKEN,{...window.gradeMeta,rows});Swal.fire('Berhasil','Nilai berhasil disimpan.','success');loadGradeRows()}catch(e){alertError(e)}}
+async function setGradeLock(v){try{const m=window.gradeMeta;await gas('lockGrades',TOKEN,m.kelasId,m.mapelId,m.tahunId,m.semester,v);Swal.fire('Berhasil',v?'Nilai dikunci.':'Nilai dibuka kembali.','success')}catch(e){alertError(e)}}
+async function renderBiodataDayah(){
+ $('biodata').innerHTML=`<div class="page-title mb-1">Biodata Dayah</div><p class="muted mb-3">Lengkapi identitas dayah dan informasi kelas. Data ini akan digunakan pada format rapor santri.</p><div class="cardx"><div class="row g-2 mb-3"><div class="col-md-6"><label class="form-label">Kelas</label><select id="bClass" class="form-select"></select></div><div class="col-md-6"><label class="form-label">Tahun Ajaran</label><select id="bYear" class="form-select"></select></div></div><div id="biodataForm" class="row g-3"><div class="empty">Memuat biodata...</div></div></div>`;
+ try{const d=await gas('getHomeroomData',TOKEN);window.biodataOptions=d;$('bClass').innerHTML=(d.kelas||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaKelas)}</option>`).join('');$('bYear').innerHTML=(d.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('');const y=d.tahun?.find(x=>String(x.Status||'').toLowerCase()==='aktif')||d.tahun?.[0];if(y)$('bYear').value=y.ID;if(d.kelas?.length){$('bClass').addEventListener('change',loadBiodataFields);$('bYear').addEventListener('change',loadBiodataFields);await loadBiodataFields()}else $('biodataForm').innerHTML='<div class="empty">Belum ada kelas yang ditugaskan kepada akun wali kelas ini.</div>';}catch(e){alertError(e)}
+}
+async function loadBiodataFields(){
+ try{const d=await gas('getBiodataDayah',TOKEN,$('bClass').value,$('bYear').value);window.currentBiodata=d;const fields=[['NamaDayah','Nama Dayah'],['NamaPimpinan','Pimpinan Dayah'],['AlamatDayah','Alamat Dayah'],['Kecamatan','Kecamatan'],['Kabupaten','Kabupaten'],['NamaKelas','Kelas'],['NamaWaliKelas','Wali Kelas'],['TahunAjaran','Tahun Ajaran'],['TempatTanggalRapor','Tempat & Tanggal Penetapan Rapor'],['NamaPengajaran','Pengajaran Dayah']];$('biodataForm').innerHTML=fields.map(([k,label])=>`<div class="col-md-6"><label class="form-label">${label}</label><input class="form-control biodata-field" data-field="${k}" value="${esc(d[k]||'')}"></div>`).join('')+`<div class="col-12"><button class="btn btn-primary" onclick="saveBiodataFields()"><i class="fa fa-save me-1"></i>Simpan Biodata Dayah</button></div>`;}catch(e){alertError(e)}
+}
+async function saveBiodataFields(){try{const data={};document.querySelectorAll('.biodata-field').forEach(x=>data[x.dataset.field]=x.value);const r=await gas('saveBiodataDayah',TOKEN,$('bClass').value,$('bYear').value,data);Swal.fire('Tersimpan',r.message||'Biodata Dayah berhasil disimpan.','success')}catch(e){alertError(e)}}
+
+async function renderHomeroom(){
+ $('homeroom').innerHTML='<div class="page-title mb-3">Absensi & Catatan Wali Kelas</div><div class="cardx"><p class="muted">Menu ini khusus untuk mengisi absensi, catatan perkembangan, serta keputusan kenaikan kelas. Nilai mata pelajaran dikelola pada menu Mata Pelajaran & Input Nilai.</p><div class="row g-2"><div class="col-md-4"><label class="form-label">Kelas</label><select id="hClass" class="form-select"></select></div><div class="col-md-3"><label class="form-label">Tahun Ajaran</label><select id="hYear" class="form-select"></select></div><div class="col-md-2"><label class="form-label">Semester</label><select id="hSem" class="form-select"><option>1</option><option>2</option></select></div><div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" onclick="loadHomeroomRows()">Tampilkan Daftar Santri</button></div></div><div id="homeTable" class="mt-3"></div></div>';
+ try{const d=await gas('getHomeroomData',TOKEN);window.homeData=d;$('hClass').innerHTML=(d.kelas||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaKelas)}</option>`).join('');$('hYear').innerHTML=(d.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('');if(d.tahun?.[0])$('hYear').value=d.tahun[0].ID;if(!(d.kelas||[]).length)$('homeTable').innerHTML='<div class="empty">Belum ada kelas yang ditugaskan kepada akun wali kelas ini.</div>'}catch(e){alertError(e)}
+}
+async function loadHomeroomRows(){
+ try{
+  const d=window.homeData||await gas('getHomeroomData',TOKEN), cls=$('hClass').value, year=$('hYear').value, sem=$('hSem').value;
+  const selectedClass=(d.kelas||[]).find(x=>String(x.ID||'').trim()===String(cls||'').trim());
+  const classKeys=new Set([String(cls||'').trim(),String(selectedClass?.NamaKelas||'').trim()].filter(Boolean));
+  const students=(d.santri||[]).filter(x=>classKeys.has(String(x.KelasID||'').trim()));window.homeMeta={kelasId:cls,tahunId:year,semester:sem};
+  const records=await gas('getHomeroomRecords',TOKEN,cls,year,sem);const absMap=new Map((records.absensi||[]).map(x=>[String(x.SantriID),x]));const catMap=new Map((records.catatan||[]).map(x=>[String(x.SantriID),x]));const naikMap=new Map((records.kenaikan||[]).map(x=>[String(x.SantriID),x]));const eksMap=new Map((records.ekskul||[]).map(x=>[String(x.SantriID)+'|'+String(x.Kegiatan),x]));const raporMap=new Map((records.dataRapor||[]).map(x=>[String(x.SantriID),x]));
+  $('homeTable').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><div class="fw-bold">Daftar Santri (${students.length})</div><span class="small text-secondary">Isi absensi, catatan, pengembangan diri, akhlak mulia, dan status kenaikan kelas setiap santri.</span></div><div class="table-responsive"><table class="table table-bordered table-sm align-middle"><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Catatan Guru</th><th>Status Kelas</th><th>Catatan Kenaikan</th><th>Pramuka</th><th>Pidato 3 Bahasa</th><th>Praktek Komputer</th><th>Sopan Santun</th><th>Kesehatan</th><th>Kedisiplinan</th><th>Kebersihan</th></tr></thead><tbody>${students.map((s,i)=>{const a=absMap.get(String(s.ID))||{},c=catMap.get(String(s.ID))||{},k=naikMap.get(String(s.ID))||{},rp=raporMap.get(String(s.ID))||{};const grade=(v,cl)=>`<select class="form-select form-select-sm ${cl}" style="min-width:75px"><option value="">-</option>${['A','B','C'].map(z=>`<option value="${z}" ${v===z?'selected':''}>${z}</option>`).join('')}</select>`;return `<tr data-id="${esc(s.ID)}"><td>${i+1}</td><td>${esc(s.NIS||'')}</td><td>${esc(s.Nama||'')}</td><td><input class="form-control form-control-sm sakit" type="number" min="0" value="${esc(a.Sakit??0)}" style="width:68px"></td><td><input class="form-control form-control-sm izin" type="number" min="0" value="${esc(a.Izin??0)}" style="width:68px"></td><td><input class="form-control form-control-sm alpa" type="number" min="0" value="${esc(a.Alpa??0)}" style="width:68px"></td><td><input class="form-control form-control-sm catatan" value="${esc(c.Catatan||'')}" placeholder="Catatan perkembangan" style="min-width:180px"></td><td><select class="form-select form-select-sm status-naik" style="min-width:145px"><option value="">Pilih status</option><option value="Naik Kelas" ${k.StatusKenaikan==='Naik Kelas'?'selected':''}>Naik Kelas</option><option value="Tidak Naik Kelas" ${k.StatusKenaikan==='Tidak Naik Kelas'?'selected':''}>Tidak Naik Kelas</option></select></td><td><input class="form-control form-control-sm catatan-naik" value="${esc(k.Catatan||'')}" placeholder="Keterangan (opsional)" style="min-width:170px"></td><td>${grade((eksMap.get(String(s.ID)+'|Pramuka')||{}).Predikat,'pramuka')}</td><td>${grade((eksMap.get(String(s.ID)+'|Pidato tiga bahasa')||{}).Predikat,'pidato')}</td><td>${grade((eksMap.get(String(s.ID)+'|Praktek komputer')||{}).Predikat,'komputer')}</td><td>${grade(rp.SopanSantun,'sopan')}</td><td>${grade(rp.Kesehatan,'kesehatan')}</td><td>${grade(rp.Kedisiplinan,'disiplin')}</td><td>${grade(rp.Kebersihan,'bersih')}</td></tr>`}).join('')||'<tr><td colspan="16" class="empty">Belum ada santri pada kelas ini.</td></tr>'}</tbody></table></div><button class="btn btn-primary" onclick="saveHomeRows()"><i class="fa fa-save me-1"></i>Simpan Absensi, Catatan, Pengembangan Diri & Kepribadian</button>`;
+ }catch(e){alertError(e)}
+}
+async function loadHomeroomGrades(){
+ try{
+  const m=$('hMapel')?.value;if(!m){$('homeGradeTable').innerHTML='<div class="empty">Belum ada mata pelajaran untuk kelas ini.</div>';return;}
+  const meta=window.homeMeta, r=await gas('getGradeSheet',TOKEN,meta.kelasId,m,meta.tahunId,meta.semester);window.homeGradeMeta={...meta,mapelId:m,kkm:r.mapel.KKM};
+  $('homeGradeTable').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><h6 class="fw-bold mb-0">Nilai Mata Pelajaran: ${esc(r.mapel.NamaMapel)}</h6><button class="btn btn-primary btn-sm" onclick="saveAllHomeroomGrades()">Simpan Semua Koreksi</button></div><div class="table-responsive"><table class="table table-bordered table-sm"><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Tugas/Kehadiran</th><th>Ulangan</th><th>Ujian Akhir</th><th>Nilai Akhir</th><th>Predikat</th><th>Aksi</th></tr></thead><tbody>${r.students.map((x,i)=>`<tr data-id="${esc(x.id)}" data-grade="${esc(x.gradeId||'')}"><td>${i+1}</td><td>${esc(x.nis||'')}</td><td>${esc(x.nama)}</td>${['tugas','uts','uas'].map(k=>`<td><input class="form-control form-control-sm hr-${k}" type="number" min="0" max="100" value="${esc(x[k])}" style="width:82px"></td>`).join('')}<td>${esc(x.akhir)}</td><td>${esc(x.predikat)}</td><td class="text-nowrap"><button class="btn btn-sm btn-outline-primary" onclick="saveOneHomeroomGrade(this)">Simpan</button> ${x.gradeId?`<button class="btn btn-sm btn-outline-danger" onclick="removeHomeroomGrade('${esc(x.gradeId)}')">Hapus</button>`:'<span class="text-muted">Belum ada nilai</span>'}</td></tr>`).join('')}</tbody></table></div><div class="small muted">Wali kelas dapat mengoreksi nilai yang telah disimpan guru. Perubahan dihitung ulang berdasarkan bobot mata pelajaran.</div>`;
+ }catch(e){alertError(e)}
+}
+async function saveOneHomeroomGrade(btn){
+ const tr=btn.closest('tr'), m=window.homeGradeMeta;const row={santriId:tr.dataset.id,Tugas:tr.querySelector('.hr-tugas').value,UTS:tr.querySelector('.hr-uts').value,UAS:tr.querySelector('.hr-uas').value};
+ try{btn.disabled=true;await gas('saveGrades',TOKEN,{...m,rows:[row]});await loadHomeroomGrades();Swal.fire('Tersimpan','Koreksi nilai berhasil disimpan.','success')}catch(e){alertError(e)}finally{btn.disabled=false}
+}
+async function saveAllHomeroomGrades(){
+ const m=window.homeGradeMeta, rows=[...document.querySelectorAll('#homeGradeTable tbody tr[data-id]')].filter(tr=>tr.dataset.grade).map(tr=>({santriId:tr.dataset.id,Tugas:tr.querySelector('.hr-tugas').value,UTS:tr.querySelector('.hr-uts').value,UAS:tr.querySelector('.hr-uas').value}));
+ if(!rows.length){Swal.fire('Informasi','Belum ada nilai guru yang dapat dikoreksi.','info');return;}
+ try{await gas('saveGrades',TOKEN,{...m,rows});await loadHomeroomGrades();Swal.fire('Tersimpan','Semua koreksi nilai berhasil disimpan.','success')}catch(e){alertError(e)}
+}
+async function removeHomeroomGrade(id){const ok=await Swal.fire({title:'Hapus nilai?',text:'Nilai santri untuk mata pelajaran ini akan dihapus.',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus',cancelButtonText:'Batal'});if(!ok.isConfirmed)return;try{await gas('deleteGrade',TOKEN,id);await loadHomeroomGrades();Swal.fire('Terhapus','Data nilai berhasil dihapus.','success')}catch(e){alertError(e)}}
+async function saveHomeRows(){const rows=[...document.querySelectorAll('#homeTable tbody tr[data-id]')];try{const abs=rows.map(tr=>({santriId:tr.dataset.id,data:{Sakit:tr.querySelector('.sakit').value,Izin:tr.querySelector('.izin').value,Alpa:tr.querySelector('.alpa').value}}));const cats=rows.map(tr=>({santriId:tr.dataset.id,data:{Catatan:tr.querySelector('.catatan').value}}));const naik=rows.map(tr=>({santriId:tr.dataset.id,data:{StatusKenaikan:tr.querySelector('.status-naik').value,Catatan:tr.querySelector('.catatan-naik').value}}));const eks=[];rows.forEach(tr=>[['Pramuka','pramuka'],['Pidato tiga bahasa','pidato'],['Praktek komputer','komputer']].forEach(([n,c])=>eks.push({santriId:tr.dataset.id,data:{Kegiatan:n,Predikat:tr.querySelector('.'+c).value}})));const kepribadian=rows.map(tr=>({santriId:tr.dataset.id,data:{SopanSantun:tr.querySelector('.sopan').value,Kesehatan:tr.querySelector('.kesehatan').value,Kedisiplinan:tr.querySelector('.disiplin').value,Kebersihan:tr.querySelector('.bersih').value}}));await gas('saveHomeroomBatch',TOKEN,{Absensi:abs,Catatan:cats,Kenaikan:naik,PengembanganDiri:eks,Kepribadian:kepribadian},window.homeMeta);Swal.fire('Tersimpan','Absensi, catatan, pengembangan diri, dan akhlak mulia berhasil disimpan.','success')}catch(e){alertError(e)}}
+async function renderLeger(){
+ $('leger').innerHTML=`<div class="page-title mb-1">Cetak Leger Nilai</div><p class="muted mb-3">Rekap seluruh nilai santri berdasarkan kelas, tahun ajaran, dan semester.</p><div class="cardx"><div class="row g-2 align-items-end"><div class="col-md-4"><label class="form-label">Kelas</label><select id="lClass" class="form-select"></select></div><div class="col-md-3"><label class="form-label">Tahun Ajaran</label><select id="lYear" class="form-select"></select></div><div class="col-md-2"><label class="form-label">Semester</label><select id="lSem" class="form-select"><option value="1">Ganjil</option><option value="2">Genap</option></select></div><div class="col-md-3"><button class="btn btn-primary w-100" onclick="loadLeger()">Tampilkan Leger</button></div></div><div id="legerPreview" class="mt-4"></div></div>`;
+ try{const o=await gas('getHomeroomData',TOKEN);window.legerOptions=o;$('lClass').innerHTML=(o.kelas||[]).map(c=>`<option value="${esc(c.ID)}">${esc(c.NamaKelas)}</option>`).join('');$('lYear').innerHTML=(o.tahun||[]).map(y=>`<option value="${esc(y.ID)}">${esc(y.TahunAjaran)}</option>`).join('');const y=o.tahun?.find(x=>String(x.Status||'').toLowerCase()==='aktif')||o.tahun?.[0];if(y)$('lYear').value=y.ID;if(!o.kelas?.length)$('legerPreview').innerHTML='<div class="empty">Belum ada kelas yang dapat diakses.</div>';}catch(e){alertError(e)}
+}
+async function loadLeger(){
+ try{
+  const d=await gas('getLegerData',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value);window.currentLeger=d;
+  const heads=d.subjects.map(m=>`<th>${esc(m.NamaMapel)}</th>`).join('');
+ const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(r.jumlah):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
+  const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(d.subjectTotals[m.ID]):''}</b></td>`).join('');
+  const averages=d.subjects.map(m=>`<td><b>${esc(d.subjectAverages[m.ID])}</b></td>`).join('');
+  // Baris leger mengikuti jumlah santri aktif pada kelas yang dipilih.
+  const blanks='';
+  const summary=`<tr class="table-light fw-bold"><td colspan="3">Jumlah</td>${totals}<td>${d.totalAll||''}</td><td></td><td></td></tr><tr class="table-light fw-bold"><td colspan="3">Rata-rata kelas</td>${averages}<td>${esc(d.classAverage)}</td><td></td><td></td></tr>`;
+  
+$('legerPreview').innerHTML=`
+<style>
+.leger-kop{
+  text-align:center;
+  border-bottom:3px double #111;
+  padding-bottom:8px;
+  margin-bottom:12px;
+  color:#111;
+  line-height:1.4;
+}
+.leger-kop .yayasan{font-size:16px;font-weight:bold}
+.leger-kop .dayah{font-size:15px;font-weight:bold}
+.leger-kop .alamat{font-size:11px}
+.leger-judul{text-align:center;font-weight:bold;font-size:14px;margin:12px 0 4px}
+.leger-identitas{text-align:center;font-size:11px;margin-bottom:12px}
+.leger-sign{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
+  margin:35px 2% 0;
+  text-align:center;
+  color:#111;
+  font-size:12px;
+}
+.leger-sign .ruang{height:65px}
+.leger-sign .nama{
+  font-weight:bold;
+  text-decoration:underline;
+}
+@media print{
+  .no-print{display:none!important}
+}
+</style>
+
+<div class="leger-kop">
+  <div class="yayasan">YAYASAN PERGURUAN ISLAM BABUL MAGHFIRAH (YPI)</div>
+  <div class="dayah">DAYAH TERPADU BABUL MAGHFIRAH</div>
+  <div class="alamat">Sekretariat : Jl. Pasar Cot Keung Lam Alu Cut Kuta Baro Kabupaten Aceh Besar</div>
+</div>
+
+<div class="leger-judul">LEGER NILAI SANTRI</div>
+<div class="leger-identitas">
+  ${esc(d.kelas.NamaKelas)} · ${esc(d.tahun)} ·
+  Semester ${d.semester==='1'?'Ganjil':'Genap'} ·
+  ${d.rows.length} Santri
+</div>
+
+<div class="d-flex justify-content-end gap-2 mb-3 no-print">
+  <button class="btn btn-outline-success btn-sm" onclick="printLeger()">
+    <i class="fa fa-print me-1"></i>Cetak
+  </button>
+  <button class="btn btn-primary btn-sm" onclick="downloadLegerPdf()">
+    <i class="fa fa-file-pdf me-1"></i>Unduh PDF
+  </button>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered table-sm align-middle" id="legerTable">
+<thead>
+<tr>
+  <th rowspan="2">No</th>
+  <th rowspan="2">Nama Santri</th>
+  <th rowspan="2">NISN / NIS</th>
+  <th colspan="${d.subjects.length}">Pelajaran Agama</th>
+  <th rowspan="2">Jumlah</th>
+  <th rowspan="2">Rata-rata</th>
+  <th rowspan="2">Rank</th>
+</tr>
+<tr>${heads}</tr>
+</thead>
+<tbody>${body}${blanks}${summary}</tbody>
+</table>
+</div>
+
+<div class="leger-sign">
+  <div>
+    <div>Menyetujui</div>
+    <div>Pimpinan Dayah</div>
+    <div class="ruang"></div>
+    <div class="nama">Tgk. H. Masrul Aidi, Lc</div>
+  </div>
+
+  <div>
+    <div>Mengetahui</div>
+    <div>Pengajaran Dayah</div>
+    <div class="ruang"></div>
+    <div class="nama">Ustadz Nazaruddin, SH</div>
+  </div>
+
+  <div>
+    <div>${esc(d.settings?.TempatTanggalRapor||'Kuta Baro,')}</div>
+    <div>Wali Kelas</div>
+    <div class="ruang"></div>
+    <div class="nama">${esc(d.waliKelas||'............................')}</div>
+  </div>
+</div>
+`;
+
+ }catch(e){alertError(e)}
+}
+function printLeger(){const el=$('legerPreview');if(!el)return;const win=window.open('','_blank');if(!win){Swal.fire('Pop-up diblokir','Izinkan pop-up browser untuk mencetak leger.','warning');return;}win.document.write(`<!doctype html><html><head><title>Leger Nilai</title><style>@page{size:A3 landscape;margin:8mm}body{font:8px Arial}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:8px}th,td{border:1px solid #222;padding:3px;text-align:center;font-size:7px}th{background:#eee}button,.btn{display:none!important}.text-start{text-align:left}h5{margin:0 0 4px}</style></head><body>${el.innerHTML}</body></html>`);win.document.close();win.focus();setTimeout(()=>win.print(),400)}
+async function downloadLegerPdf(){
+ try{
+  const source=$('legerPreview');if(!source||!source.innerHTML.trim())throw new Error('Tampilkan leger terlebih dahulu.');
+  const clone=source.cloneNode(true);clone.querySelectorAll('button,.btn').forEach(x=>x.remove());
+  const name=`Leger_${$('lClass').selectedOptions[0]?.textContent||'Kelas'}_Semester_${$('lSem').value}.pdf`;
+  const pdf=await renderElementToPdfBase64(clone,'landscape');
+  const r=await gas('createLegerPdf',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value,{pdfBase64:pdf.base64,name});
+  if(!r?.url)throw new Error('PDF leger tidak berhasil disimpan.');window.open(r.url,'_blank');
+ }catch(e){alertError(e)}
+}
+
+async function renderReport(){
+ let santriId=USER.role==='Santri'?USER.refId:'';
+ $('report').innerHTML=`<div class="page-title mb-3">Rapor Santri</div><div class="cardx"><div class="row g-2">
+ <div class="col-md-5" id="reportStudentWrap"><label class="form-label">Santri</label><select id="rStudent" class="form-select"></select></div>
+ <div class="col-md-3"><label class="form-label">Tahun Ajaran</label><select id="rYear" class="form-select"></select></div>
+ <div class="col-md-2"><label class="form-label">Semester</label><select id="rSem" class="form-select"><option value="1">I (Ganjil)</option><option value="2">II (Genap)</option></select></div>
+ <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100" onclick="makeReport()">Lihat Rapor</button></div></div><div id="reportPreview" class="mt-4"></div></div>`;
+ try{
+  if(USER.role==='Santri'){$('reportStudentWrap').style.display='none';santriId=USER.refId;}
+  else{const d=USER.role==='Wali Kelas'?await gas('getHomeroomData',TOKEN):await gas('getAppData',TOKEN);const students=d.santri||[];$('rStudent').innerHTML=students.length?students.map(x=>`<option value="${esc(x.ID)}">${esc(x.Nama)}${x.NIS?' • '+esc(x.NIS):''}</option>`).join(''):'<option value="">Belum ada santri</option>';}
+  $('rYear').innerHTML=(APPDATA.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('');
+  if(APPDATA.tahun?.length)$('rYear').value=APPDATA.tahun[0].ID;
+  if(santriId)window.reportSantri=santriId;
+ }catch(e){alertError(e)}
+}
+async function makeReport(){
+ try{
+  const id=USER.role==='Santri'?USER.refId:$('rStudent').value;
+  if(!id)throw new Error('Pilih santri terlebih dahulu.');
+  const r=await gas('getReport',TOKEN,id,$('rYear').value,$('rSem').value);
+  window.currentReportId=id;window.currentReportData=r;
+  $('reportPreview').innerHTML=`<div class="d-flex gap-2 flex-wrap mb-3">
+   <button class="btn btn-outline-success" onclick="printReport()"><i class="fa fa-print me-1"></i>Cetak Rapor</button>
+   <button class="btn btn-primary" onclick="downloadReport()"><i class="fa fa-file-pdf me-1"></i>Simpan Arsip & Unduh PDF</button>
+   </div><div class="border rounded bg-white p-2"><iframe id="reportFrame" title="Pratinjau Rapor" style="width:100%;height:1050px;border:0"></iframe></div>`;
+  const frame=$('reportFrame');frame.srcdoc=r.html;
+ }catch(e){alertError(e)}
+}
+async function printReport(){
+ if(!window.currentReportData?.html){Swal.fire('Rapor belum tersedia','Klik Lihat Rapor terlebih dahulu.','info');return;}
+ const win=window.open('','_blank');if(!win){Swal.fire('Pop-up diblokir','Izinkan pop-up browser untuk mencetak rapor.','warning');return;}
+ win.document.open();win.document.write(window.currentReportData.html);win.document.close();win.onload=()=>{win.focus();win.print()};
+}
+async function downloadReport(){
+ try{
+  if(!window.currentReportId||!window.currentReportData?.html)throw new Error('Tampilkan rapor terlebih dahulu.');
+  const frame=$('reportFrame'),doc=frame?.contentDocument;if(!doc)throw new Error('Pratinjau rapor belum siap.');
+  const element=doc.querySelector('.sheet')||doc.body;
+  const name=`Rapor_${(window.currentReportData.santri?.Nama||'Santri').replace(/[^a-z0-9_-]/gi,'_')}_Semester_${$('rSem').value}.pdf`;
+  const pdf=await renderElementToPdfBase64(element,'portrait');
+  const r=await gas('createReportPdf',TOKEN,window.currentReportId,$('rYear').value,$('rSem').value,pdf.base64,name);
+  if(!r?.url)throw new Error('PDF berhasil dibuat tetapi tautan unduh tidak tersedia.');
+  window.open(r.url,'_blank');
+ }catch(e){alertError(e)}
+}
+
+async function renderArchive(){
+ if(!['Admin','Wali Kelas'].includes(USER.role))return;
+ const isWali=USER.role==='Wali Kelas';
+ const archiveClasses=APPDATA.kelas||[];
+ $('archive').innerHTML=`<div class="page-title mb-3">Arsip Rapor</div>
+ <p class="muted mb-3">Daftar rapor yang telah disimpan sebagai PDF. Gunakan filter untuk membuka dan mencetak ulang rapor per semester dan tahun pelajaran.</p>
+ <div class="cardx mb-3"><div class="row g-2 align-items-end">
+  <div class="col-md-4"><label class="form-label">Kelas</label><select id="archiveClass" class="form-select" ${isWali?'disabled':''}>${isWali?archiveClasses.map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaKelas)}</option>`).join(''):'<option value="">Semua Kelas</option>'+archiveClasses.map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaKelas)}</option>`).join('')}</select></div>
+  <div class="col-md-4"><label class="form-label">Tahun Pelajaran</label><select id="archiveYear" class="form-select"><option value="">Semua Tahun Pelajaran</option>${(APPDATA.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('')}</select></div>
+  <div class="col-md-2"><label class="form-label">Semester</label><select id="archiveSemester" class="form-select"><option value="">Semua Semester</option><option value="1">I (Ganjil)</option><option value="2">II (Genap)</option></select></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadReportArchive()"><i class="fa fa-filter me-1"></i>Filter</button></div>
+ </div></div>
+ <div class="cardx"><div id="archiveTable" class="muted">Memuat arsip rapor...</div></div>`;
+ await loadReportArchive();
+}
+async function loadReportArchive(){
+ const target=$('archiveTable');if(!target)return;
+ target.innerHTML='<div class="empty">Memuat arsip rapor...</div>';
+ try{
+  const d=await gas('getReportArchive',TOKEN,{
+   kelasId:$('archiveClass')?.value||'',
+   tahunId:$('archiveYear')?.value||'',
+   semester:$('archiveSemester')?.value||''
+  });
+  const rows=d.rows||[];
+  target.innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><b>${rows.length} arsip rapor</b><span class="small muted">Pilih Buka / Cetak untuk melihat PDF dan mencetak kembali.</span></div>
+   <div class="table-responsive"><table class="table"><thead><tr><th>No.</th><th>Nama Santri</th><th>Kelas</th><th>Tahun Pelajaran</th><th>Semester</th><th>Tanggal Arsip</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+   ${rows.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.namaSantri)}</b><div class="small muted">${esc(x.nis||'')}</div></td><td>${esc(x.namaKelas)}</td><td>${esc(x.tahunAjaran)}</td><td>${String(x.semester)==='1'?'I (Ganjil)':'II (Genap)'}</td><td>${esc(x.publishedAt||'-')}</td><td><span class="pill">${esc(x.status||'Terarsip')}</span></td><td>${x.fileUrl?`<a class="btn btn-sm btn-outline-success" href="${esc(x.fileUrl)}" target="_blank" rel="noopener"><i class="fa fa-folder-open me-1"></i>Buka / Cetak</a>`:'<span class="small text-danger">File tidak tersedia</span>'}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Belum ada arsip rapor untuk filter ini.</td></tr>'}
+   </tbody></table></div>`;
+ }catch(e){target.innerHTML='<div class="text-danger p-3">Gagal memuat arsip rapor.</div>';alertError(e)}
+}
+
+async function renderProgress(){if(USER.role!=='Admin')return;$('progress').innerHTML='<div class="page-title mb-3">Progres Pengisian Nilai</div><div class="cardx"><div id="progressContent" class="muted">Memuat data...</div></div>';try{const d=await gas('exportData',TOKEN,'Nilai');const rows=d.rows;$('progressContent').innerHTML=`<div class="table-responsive"><table class="table"><thead><tr><th>Kelas</th><th>Mata Pelajaran</th><th>Jumlah Entri</th><th>Lengkap</th><th>Status</th></tr></thead><tbody>${groupBy(rows,x=>x.KelasID+'|'+x.MapelID).map(g=>`<tr><td>${esc(displayMasterCell('progress',{KelasID:g.rows[0].KelasID},'KelasID'))}</td><td>${esc(displayMasterCell('progress',{MapelID:g.rows[0].MapelID},'MapelID'))}</td><td>${g.rows.length}</td><td>${g.rows.filter(x=>x.NilaiAkhir!=='').length}</td><td><span class="pill">${g.rows.some(x=>x.Status==='Terkunci')?'Terkunci':'Berjalan'}</span></td></tr>`).join('')}</tbody></table></div>`}catch(e){alertError(e)}}
+function groupBy(a,fn){const m={};a.forEach(x=>(m[fn(x)]??=[]).push(x));return Object.keys(m).map(key=>({key,rows:m[key]}))}
+function renderSettings(){$('settings').innerHTML='<div class="page-title mb-3">Pengaturan Akun</div><div class="cardx" style="max-width:500px"><h6 class="fw-bold">Ganti Password</h6><label class="form-label mt-2">Password Lama</label><input id="oldPass" type="password" class="form-control"><label class="form-label mt-3">Password Baru</label><input id="newPass" type="password" class="form-control"><button class="btn btn-primary mt-3" onclick="savePassword()">Simpan Password</button></div>'}
+async function savePassword(){try{await gas('changePassword',TOKEN,$('oldPass').value,$('newPass').value);Swal.fire('Berhasil','Password berhasil diubah.','success')}catch(e){alertError(e)}}
+async function doLogout(){const c=await Swal.fire({title:'Keluar dari SIRAS?',text:'Apakah Anda yakin ingin keluar dari aplikasi?',icon:'question',showCancelButton:true,confirmButtonText:'Ya, Keluar',cancelButtonText:'Batal'});if(!c.isConfirmed)return;try{await gas('logout',TOKEN)}catch(e){}sessionStorage.removeItem('siras_token');sessionStorage.removeItem('siras_refresh_token');TOKEN='';REFRESH_TOKEN='';USER=null;$('appView').style.display='none';$('loginView').style.display='grid'}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.addEventListener('load',()=>{if(TOKEN)startApp();startHeroSlideshow()});
+function startHeroSlideshow(){const slides=[...document.querySelectorAll('.hero-slide')];if(slides.length<2)return;let current=0;setInterval(()=>{slides[current].classList.remove('active');current=(current+1)%slides.length;slides[current].classList.add('active')},4500)}
+</script>
+</body></html>
