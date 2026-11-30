@@ -696,7 +696,18 @@ async function makeReport(){
 async function printReport(){
  if(!window.currentReportData?.html){Swal.fire('Rapor belum tersedia','Klik Lihat Rapor terlebih dahulu.','info');return;}
  const win=window.open('','_blank');if(!win){Swal.fire('Pop-up diblokir','Izinkan pop-up browser untuk mencetak rapor.','warning');return;}
- win.document.open();win.document.write(window.currentReportData.html);win.document.close();win.onload=()=>{win.focus();win.print()};
+ win.document.open();win.document.write(window.currentReportData.html);win.document.close();win.onload=()=>{
+  const sheet=win.document.querySelector('.sheet'),content=win.document.querySelector('.content');
+  if(sheet&&content){
+   const availableHeight=277*96/25.4;
+   const naturalHeight=Math.max(content.scrollHeight,content.getBoundingClientRect().height);
+   const scale=Math.min(1,availableHeight/Math.max(1,naturalHeight));
+   content.style.transformOrigin='top left';content.style.transform=`scale(${scale})`;
+   content.style.width=`${100/scale}%`;
+   sheet.style.height='277mm';sheet.style.minHeight='277mm';sheet.style.maxHeight='277mm';sheet.style.overflow='hidden';
+  }
+  win.focus();setTimeout(()=>win.print(),250);
+ };
 }
 async function downloadReport(){
  try{
