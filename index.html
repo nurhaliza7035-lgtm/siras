@@ -195,49 +195,31 @@ async function renderElementToPdfBase64(element,orientation='portrait'){
  const blob=await worker;return {blob,base64:await blobToBase64(blob)};
 }
 async function renderReportFramePdfBase64(frame){
- const source=frame?.contentDocument;
- if(!source)throw new Error('Pratinjau rapor belum siap.');
- const sheet=source.querySelector('.sheet');
- if(!sheet)throw new Error('Isi halaman PDF rapor tidak ditemukan.');
- if(typeof html2pdf==='undefined'||typeof html2canvas==='undefined')throw new Error('Komponen PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
+ const source=frame?.contentDocument;if(!source)throw new Error('Pratinjau rapor belum siap.');
+ const sheet=source.querySelector('.sheet');if(!sheet)throw new Error('Isi halaman PDF rapor tidak ditemukan.');
+ if(typeof html2canvas==='undefined'||typeof html2pdf==='undefined')throw new Error('Komponen PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
  await source.fonts?.ready;
- const host=document.createElement('div');
- host.style.cssText='position:fixed!important;left:0!important;top:0!important;width:186mm!important;min-height:277mm!important;margin:0!important;padding:0!important;background:#fff!important;opacity:1!important;visibility:visible!important;z-index:2147483000!important;pointer-events:none!important;overflow:visible!important;color:#111!important;';
- const page=sheet.cloneNode(true);
- // Salin gaya hasil perhitungan browser dari dokumen pratinjau, bukan hanya tag <style>.
- // Ini menjaga layout tabel, grid, watermark, font, dan ukuran saat dipindahkan dari iframe.
- const copyStyles=(original,clone)=>{
-  if(original.nodeType===1&&clone.nodeType===1){
-   const computed=source.defaultView.getComputedStyle(original);
-   for(let i=0;i<computed.length;i++){const key=computed[i],value=computed.getPropertyValue(key);if(value)clone.style.setProperty(key,value,computed.getPropertyPriority(key));}
-  }
-  const a=original.childNodes,b=clone.childNodes;
-  for(let i=0;i<Math.min(a.length,b.length);i++)copyStyles(a[i],b[i]);
- };
- copyStyles(sheet,page);
- page.style.setProperty('width','186mm','important');
- page.style.setProperty('min-height','277mm','important');
- page.style.setProperty('height','auto','important');
- page.style.setProperty('overflow','visible','important');
- page.style.setProperty('box-shadow','none','important');
- page.style.setProperty('margin','0','important');
- host.appendChild(page);document.body.appendChild(host);
- try{
-  await Promise.all([...page.querySelectorAll('img')].map(async img=>{try{if(!img.complete)await new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,8000)});if(img.decode)await img.decode().catch(()=>{});}catch(e){}}));
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  // Pastikan hasil render mengandung teks atau garis, bukan halaman putih kosong.
-  const canvas=await html2canvas(page,{scale:1,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(page.scrollWidth,900),windowHeight:Math.max(page.scrollHeight,1200)});
-  if(!canvas.width||!canvas.height)throw new Error('Halaman rapor gagal dirender.');
-  const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  let ink=0;const stride=Math.max(4,Math.floor((canvas.width*canvas.height)/120000));
-  for(let pixel=0;pixel<canvas.width*canvas.height;pixel+=stride){const i=pixel*4;if(data[i]<238||data[i+1]<238||data[i+2]<238){ink++;if(ink>25)break;}}
-  if(ink<=25)throw new Error('Pratinjau rapor terdeteksi putih kosong. PDF tidak disimpan agar arsip tidak rusak.');
-  const result=await renderElementToPdfBase64(host,'portrait');
-  if(!result.blob||result.blob.size<3000)throw new Error('Hasil PDF rapor kosong atau tidak lengkap.');
-  const bytes=new Uint8Array(await result.blob.slice(0,8).arrayBuffer());
-  if(bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70)throw new Error('Hasil konversi bukan berkas PDF yang valid.');
-  return result;
- }finally{host.remove();}
+ await Promise.all([...sheet.querySelectorAll('img')].map(async img=>{try{if(!img.complete)await new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,10000)});if(img.decode)await img.decode().catch(()=>{});}catch(e){}}));
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ // Render langsung dari elemen di iframe pratinjau. Tidak memindahkan HTML/CSS ke dokumen lain,
+ // sehingga stylesheet rapor, watermark, tabel, dan logo tetap mengikuti hasil tampilan aslinya.
+ const canvas=await html2canvas(sheet,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(sheet.scrollWidth,900),windowHeight:Math.max(sheet.scrollHeight,1200),onclone:doc=>{const b=doc.body;if(b){b.style.background='#fff';b.style.margin='0';}}});
+ if(!canvas.width||!canvas.height)throw new Error('Halaman rapor gagal dirender.');
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let ink=0;const stride=Math.max(4,Math.floor((canvas.width*canvas.height)/150000));
+ for(let pixel=0;pixel<canvas.width*canvas.height;pixel+=stride){const i=pixel*4;if(data[i]<238||data[i+1]<238||data[i+2]<238){ink++;if(ink>30)break;}}
+ if(ink<=30)throw new Error('Hasil pratinjau masih terdeteksi putih kosong. Arsip tidak disimpan agar tidak menghasilkan PDF kosong.');
+ const image=canvas.toDataURL('image/jpeg',0.97);let pdfBlob=null;
+ const JsPdf=window.jspdf?.jsPDF||window.jsPDF||html2pdf.jsPDF;
+ if(JsPdf){const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});pdf.addImage(image,'JPEG',12,10,186,277,undefined,'FAST');pdfBlob=pdf.output('blob');}
+ else{
+  // Fallback: konversi hasil canvas yang sudah terbukti berisi konten, bukan HTML rapor mentah.
+  const imageNode=document.createElement('img');imageNode.src=image;imageNode.style.cssText='display:block;width:186mm;height:277mm;object-fit:fill;background:#fff';
+  const wrapper=document.createElement('div');wrapper.style.cssText='width:186mm;height:277mm;margin:0;padding:0;background:#fff';wrapper.appendChild(imageNode);document.body.appendChild(wrapper);
+  try{pdfBlob=await html2pdf().set({margin:[10,12,10,12],image:{type:'jpeg',quality:.97},html2canvas:{scale:1,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}}).from(wrapper).outputPdf('blob');}finally{wrapper.remove();}
+ }
+ if(!pdfBlob||pdfBlob.size<3000)throw new Error('PDF rapor kosong atau tidak lengkap.');
+ const bytes=new Uint8Array(await pdfBlob.slice(0,8).arrayBuffer());if(bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70)throw new Error('Hasil konversi bukan berkas PDF yang valid.');
+ return {blob:pdfBlob,base64:await blobToBase64(pdfBlob)};
 }
 function alertError(e){Swal.fire({icon:'error',title:'Terjadi Kesalahan',text:e.message||String(e)})}
 function togglePass(){const p=$('password');p.type=p.type==='password'?'text':'password';$('eyeIcon').className=p.type==='password'?'fa-regular fa-eye':'fa-regular fa-eye-slash'}
@@ -314,7 +296,7 @@ function kelasParts(k){
  const m=label.match(/^(.*?)[\s-]*([A-Z])$/);
  const base=(m?m[1]:label).trim();
  const suffix=m?m[2]:'';
- return {tingkat:tingkatAngka(tingkat||base),base:compareNama(base,''),suffix};
+ return {tingkat:tingkatAngka(tingkat||base),base,suffix};
 }
 function compareKelas(a,b){
  const x=kelasParts(a),y=kelasParts(b);
@@ -756,12 +738,15 @@ let reportSubjectDraft=[];
 function defaultReportSubjectDraft(){let n=0;const a=[];const add=(name,type='subject',parentId=null)=>a.push({id:'local-'+(++n),name,type,parentId,active:true,order:n});["Al Qur'an","Tahfizul Quran","Tambih","Tarikh","Fiqh","Masailal","Hadist","Tauhid","Tasawuf","Ushul Fiqh"].forEach(x=>add(x));add('Bahasa Arab','group');const arab=a[a.length-1].id;["Nahwu","Sharaf","Insya'","Imla'","Khat (Kaligrafi)","Muhadatsah","Muthala'ah","Mahfudhat","Mantiq"].forEach(x=>add(x,'sub',arab));add('Bahasa Inggris','group');const eng=a[a.length-1].id;['Grammar','Conversation','Compossation','Exercise'].forEach(x=>add(x,'sub',eng));add('Praktek Ibadah');return a;}
 async function renderReportSubjects(){
  if(USER.role!=='Admin'){Swal.fire('Akses ditolak','Menu ini hanya untuk Admin.','warning');navigate('dashboard');return;}
- const classes=APPDATA.kelas||[];$('report_subjects').innerHTML=`<div class="page-title mb-3">PENGATURAN MAPEL RAPOR</div><div class="cardx mb-3"><div class="row g-2 align-items-end"><div class="col-md-6"><label class="form-label">Pilih Kelas</label><select id="reportSubjectClass" class="form-select" onchange="loadReportSubjectConfig()">${classes.map(c=>`<option value="${esc(c.ID)}">${esc(c.NamaKelas)}</option>`).join('')}</select></div><div class="col-md-6 d-flex gap-2"><button class="btn btn-primary" onclick="saveReportSubjectConfig()">Simpan Pengaturan</button></div></div></div><div id="reportSubjectRows" class="cardx"><div class="empty">Memuat pengaturan...</div></div>`;
+ const classes=sortedKelas(APPDATA.kelas||[]);$('report_subjects').innerHTML=`<div class="page-title mb-3">PENGATURAN MAPEL RAPOR</div><div class="cardx mb-3"><div class="row g-2 align-items-end"><div class="col-md-6"><label class="form-label">Pilih Kelas</label><select id="reportSubjectClass" class="form-select" onchange="loadReportSubjectConfig()">${classes.map(c=>`<option value="${esc(c.ID)}">${esc(c.NamaKelas)}</option>`).join('')}</select></div><div class="col-md-6 d-flex gap-2"><button class="btn btn-success" onclick="addReportSubject()"><i class="fa fa-plus me-1"></i>Tambah Mapel</button><button class="btn btn-primary" onclick="saveReportSubjectConfig()">Simpan Pengaturan</button></div></div></div><div id="reportSubjectRows" class="cardx"><div class="empty">Memuat pengaturan...</div></div>`;
  await loadReportSubjectConfig();
 }
-async function loadReportSubjectConfig(){try{const id=$('reportSubjectClass')?.value;if(!id)return;const r=await gas('getReportSubjects',TOKEN,id);const saved=r.items||[];const key=x=>String(x.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+String(x.type||'subject');reportSubjectDraft=defaultReportSubjectDraft().map((x,i)=>{const old=saved.find(y=>key(y)===key(x));return {...x,active:old?old.active!==false:true,mapelId:old?.mapelId||'',order:i+1};});renderReportSubjectRows();}catch(e){alertError(e)}}
-function renderReportSubjectRows(){const root=$('reportSubjectRows');if(!root)return;const items=reportSubjectDraft;root.innerHTML=`<div class="d-flex justify-content-between align-items-center mb-2"><b>Pilih Mata Pelajaran yang Aktif</b><small class="muted">Centang mapel yang boleh diisi Guru Mapel dan Wali Kelas</small></div><div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead><tr><th style="width:65px">No.</th><th>Nama Mata Pelajaran</th><th style="width:110px">Aktif / Diisi</th></tr></thead><tbody>${items.map((x,i)=>`<tr><td class="text-center">${x.type==='group'?(x.name==='Bahasa Arab'?'11':'12'):x.type==='sub'?'':x.name==='Praktek Ibadah'?'13':(i+1)}</td><td>${x.type==='sub'?'<span class="ms-4">'+esc(x.name)+'</span>':x.type==='group'?'<b>'+esc(x.name)+'</b>':esc(x.name)}</td><td class="text-center"><input class="form-check-input" type="checkbox" ${x.active!==false?'checked':''} ${x.type==='sub'&&reportSubjectDraft.find(g=>g.id===x.parentId)?.active===false?'disabled':''} aria-label="Aktifkan ${esc(x.name)}" onchange="reportSubjectDraft[${i}].active=this.checked;renderReportSubjectRows()"></td></tr>`).join('')}</tbody></table></div><div class="small muted mt-2">Centang hanya mata pelajaran yang akan dibuka untuk pengisian. Susunan dan tampilan rapor cetak tetap seperti format awal; mapel yang tidak aktif tetap tercantum pada rapor.</div>`;}
-async function saveReportSubjectConfig(){try{const id=$('reportSubjectClass')?.value;if(!id)throw new Error('Pilih kelas terlebih dahulu.');const r=await gas('saveReportSubjects',TOKEN,id,reportSubjectDraft);reportSubjectDraft=r.items||reportSubjectDraft;renderReportSubjectRows();Swal.fire('Berhasil','Status aktif mata pelajaran berhasil disimpan. Tampilan dan urutan rapor tidak berubah.','success');}catch(e){alertError(e)}}
+async function loadReportSubjectConfig(){try{const id=$('reportSubjectClass')?.value;if(!id)return;const r=await gas('getReportSubjects',TOKEN,id);reportSubjectDraft=(r.items||[]).map((x,i)=>({...x,id:x.id||'local-'+(i+1),name:x.name||'',type:x.type||'subject',parentId:x.parentId||null,active:x.active!==false,order:i+1,mapelId:x.mapelId||''}));window.reportSubjectMapelOptions=(APPDATA.mapel||[]).filter(m=>[String(id),String((APPDATA.kelas||[]).find(c=>String(c.ID)===String(id))?.NamaKelas||'')].includes(String(m.KelasID)));renderReportSubjectRows();}catch(e){alertError(e)}}
+function renderReportSubjectRows(){const root=$('reportSubjectRows');if(!root)return;const items=reportSubjectDraft;root.innerHTML=`<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2"><b>Daftar Mata Pelajaran Rapor</b><small class="muted">Admin dapat menambah, mengubah, menghapus, dan mengaktifkan mapel.</small></div><div class="table-responsive"><table class="table table-sm table-bordered align-middle"><thead><tr><th style="width:45px">No.</th><th>Nama Mata Pelajaran</th><th style="width:145px">Jenis</th><th style="width:190px">Terkait Mapel Data</th><th style="width:85px">Aktif</th><th style="width:110px">Aksi</th></tr></thead><tbody>${items.map((x,i)=>`<tr><td class="text-center">${i+1}</td><td>${x.type==='sub'?'<span class="ms-3">↳ </span>':''}${esc(x.name)}</td><td>${x.type==='group'?'Kelompok':x.type==='sub'?'Submata pelajaran':'Mata pelajaran'}</td><td>${esc((window.reportSubjectMapelOptions||[]).find(m=>String(m.ID)===String(x.mapelId))?.NamaMapel||'—')}</td><td class="text-center"><input class="form-check-input" type="checkbox" ${x.active!==false?'checked':''} onchange="reportSubjectDraft[${i}].active=this.checked"></td><td><button class="btn btn-sm btn-outline-primary" onclick="editReportSubject(${i})" title="Ubah"><i class="fa fa-pen"></i></button> <button class="btn btn-sm btn-outline-danger" onclick="removeReportSubject(${i})" title="Hapus"><i class="fa fa-trash"></i></button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Belum ada mata pelajaran. Klik Tambah Mapel.</td></tr>'}</tbody></table></div><div class="small muted mt-2">Perubahan daftar mapel tidak menghapus nilai lama. Susunan tabel dan desain rapor cetak tetap menggunakan format rapor SIRAS.</div>`;}
+async function addReportSubject(){const parentOptions=reportSubjectDraft.filter(x=>x.type==='group').map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');const mapelOptions=(window.reportSubjectMapelOptions||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaMapel)}</option>`).join('');const result=await Swal.fire({title:'Tambah Mata Pelajaran',html:`<input id="rsName" class="swal2-input" placeholder="Nama mata pelajaran"><select id="rsType" class="swal2-select" style="display:flex;width:80%;margin:12px auto" onchange="document.getElementById('rsParentWrap').style.display=this.value==='sub'?'block':'none'"><option value="subject">Mata pelajaran</option><option value="group">Kelompok</option><option value="sub">Submata pelajaran</option></select><div id="rsParentWrap" style="display:none"><select id="rsParent" class="swal2-select" style="display:flex;width:80%;margin:8px auto"><option value="">Pilih kelompok induk</option>${parentOptions}</select></div><select id="rsMapel" class="swal2-select" style="display:flex;width:80%;margin:12px auto"><option value="">Tidak dihubungkan ke mapel data</option>${mapelOptions}</select>`,focusConfirm:false,showCancelButton:true,confirmButtonText:'Tambah',preConfirm:()=>{const name=document.getElementById('rsName').value.trim(),type=document.getElementById('rsType').value,parentId=document.getElementById('rsParent')?.value||null,mapelId=document.getElementById('rsMapel').value;if(!name){Swal.showValidationMessage('Nama mapel wajib diisi.');return false}if(type==='sub'&&!parentId){Swal.showValidationMessage('Pilih kelompok induk.');return false}return {name,type,parentId,mapelId}}});if(!result.isConfirmed)return;const v=result.value;reportSubjectDraft.push({id:'new-'+Date.now(),name:v.name,type:v.type,parentId:v.parentId,mapelId:v.mapelId,active:true,order:reportSubjectDraft.length+1});renderReportSubjectRows();}
+async function editReportSubject(i){const x=reportSubjectDraft[i];const mapelOptions=(window.reportSubjectMapelOptions||[]).map(m=>`<option value="${esc(m.ID)}" ${String(m.ID)===String(x.mapelId)?'selected':''}>${esc(m.NamaMapel)}</option>`).join('');const result=await Swal.fire({title:'Ubah Mata Pelajaran',input:'text',inputValue:x.name,inputPlaceholder:'Nama mata pelajaran',showCancelButton:true,confirmButtonText:'Simpan',inputValidator:v=>!v?.trim()?'Nama mapel wajib diisi.':undefined});if(!result.isConfirmed)return;x.name=result.value.trim();const link=await Swal.fire({title:'Hubungkan dengan Mapel Data',html:`<select id="rsMapelEdit" class="swal2-select" style="display:flex;width:85%;margin:12px auto"><option value="">Tidak dihubungkan</option>${mapelOptions}</select>`,showCancelButton:true,confirmButtonText:'Simpan',cancelButtonText:'Lewati'});if(link.isConfirmed)x.mapelId=document.getElementById('rsMapelEdit').value;renderReportSubjectRows();}
+async function removeReportSubject(i){const x=reportSubjectDraft[i];if(reportSubjectDraft.some(y=>y.parentId===x.id)){Swal.fire('Tidak dapat dihapus','Hapus atau pindahkan submata pelajaran terlebih dahulu.','warning');return;}const c=await Swal.fire({icon:'warning',title:'Hapus dari pengaturan?',text:`Mapel "${x.name}" akan dihapus dari daftar pengaturan. Nilai yang pernah tersimpan tidak dihapus.`,showCancelButton:true,confirmButtonText:'Ya, hapus',cancelButtonText:'Batal'});if(!c.isConfirmed)return;reportSubjectDraft.splice(i,1);renderReportSubjectRows();}
+async function saveReportSubjectConfig(){try{const id=$('reportSubjectClass')?.value;if(!id)throw new Error('Pilih kelas terlebih dahulu.');const r=await gas('saveReportSubjects',TOKEN,id,reportSubjectDraft);reportSubjectDraft=r.items||reportSubjectDraft;renderReportSubjectRows();Swal.fire('Berhasil','Daftar dan status mata pelajaran berhasil disimpan. Nilai lama tetap dipertahankan.','success');}catch(e){alertError(e)}}
 function renderSettings(){$('settings').innerHTML='<div class="page-title mb-3">Pengaturan Akun</div><div class="cardx" style="max-width:500px"><h6 class="fw-bold">Ganti Password</h6><label class="form-label mt-2">Password Lama</label><input id="oldPass" type="password" class="form-control"><label class="form-label mt-3">Password Baru</label><input id="newPass" type="password" class="form-control"><button class="btn btn-primary mt-3" onclick="savePassword()">Simpan Password</button></div>'}
 async function savePassword(){try{await gas('changePassword',TOKEN,$('oldPass').value,$('newPass').value);Swal.fire('Berhasil','Password berhasil diubah.','success')}catch(e){alertError(e)}}
 async function doLogout(){const c=await Swal.fire({title:'Keluar dari SIRAS?',text:'Apakah Anda yakin ingin keluar dari aplikasi?',icon:'question',showCancelButton:true,confirmButtonText:'Ya, Keluar',cancelButtonText:'Batal'});if(!c.isConfirmed)return;try{await gas('logout',TOKEN)}catch(e){}sessionStorage.removeItem('siras_token');sessionStorage.removeItem('siras_refresh_token');TOKEN='';REFRESH_TOKEN='';USER=null;$('appView').style.display='none';$('loginView').style.display='grid'}
