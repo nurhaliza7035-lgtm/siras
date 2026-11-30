@@ -194,28 +194,46 @@ async function renderElementToPdfBase64(element,orientation='portrait'){
  const worker=html2pdf().set({margin:0,filename:'SIRAS.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:orientation==='landscape'?'a3':'a4',orientation,compress:true},pagebreak:{mode:['avoid-all','css','legacy']}}).from(element).outputPdf('blob');
  const blob=await worker;return {blob,base64:await blobToBase64(blob)};
 }
+function addReportCanvasToPdf(pdf,canvas,firstPage=false){
+ const pageW=210,pageH=297,marginX=12,marginY=10,availableW=pageW-marginX*2,availableH=pageH-marginY*2;
+ const ratio=canvas.width/canvas.height;
+ let w=availableW,h=w/ratio;
+ if(h>availableH){h=availableH;w=h*ratio;}
+ const x=(pageW-w)/2,y=(pageH-h)/2;
+ if(!firstPage)pdf.addPage('a4','portrait');
+ pdf.addImage(canvas.toDataURL('image/jpeg',0.97),'JPEG',x,y,w,h,undefined,'FAST');
+}
+async function waitReportImages(root){
+ await root.ownerDocument?.fonts?.ready;
+ await Promise.all([...root.querySelectorAll('img')].map(async img=>{
+  try{if(!img.complete)await new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,10000)});if(img.decode)await img.decode().catch(()=>{});}catch(e){}
+ }));
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+}
+async function renderReportSheetCanvas(sheet){
+ await waitReportImages(sheet);
+ const canvas=await html2canvas(sheet,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(sheet.scrollWidth,900),windowHeight:Math.max(sheet.scrollHeight,1200)});
+ if(!canvas.width||!canvas.height)throw new Error('Halaman rapor gagal dirender.');
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let ink=0;const stride=Math.max(4,Math.floor((canvas.width*canvas.height)/150000));
+ for(let pixel=0;pixel<canvas.width*canvas.height;pixel+=stride){const i=pixel*4;if(data[i]<238||data[i+1]<238||data[i+2]<238){ink++;if(ink>30)break;}}
+ if(ink<=30)throw new Error('Hasil rapor terdeteksi putih/kosong. PDF tidak dibuat.');
+ return canvas;
+}
 async function renderReportFramePdfBase64(frame){
  const source=frame?.contentDocument;if(!source)throw new Error('Pratinjau rapor belum siap.');
  const sheet=source.querySelector('.sheet');if(!sheet)throw new Error('Isi halaman PDF rapor tidak ditemukan.');
  if(typeof html2canvas==='undefined'||typeof html2pdf==='undefined')throw new Error('Komponen PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
- await source.fonts?.ready;
- await Promise.all([...sheet.querySelectorAll('img')].map(async img=>{try{if(!img.complete)await new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,10000)});if(img.decode)await img.decode().catch(()=>{});}catch(e){}}));
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- // Render langsung dari elemen di iframe pratinjau. Tidak memindahkan HTML/CSS ke dokumen lain,
- // sehingga stylesheet rapor, watermark, tabel, dan logo tetap mengikuti hasil tampilan aslinya.
- const canvas=await html2canvas(sheet,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.max(sheet.scrollWidth,900),windowHeight:Math.max(sheet.scrollHeight,1200),onclone:doc=>{const b=doc.body;if(b){b.style.background='#fff';b.style.margin='0';}}});
- if(!canvas.width||!canvas.height)throw new Error('Halaman rapor gagal dirender.');
- const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let ink=0;const stride=Math.max(4,Math.floor((canvas.width*canvas.height)/150000));
- for(let pixel=0;pixel<canvas.width*canvas.height;pixel+=stride){const i=pixel*4;if(data[i]<238||data[i+1]<238||data[i+2]<238){ink++;if(ink>30)break;}}
- if(ink<=30)throw new Error('Hasil pratinjau masih terdeteksi putih kosong. Arsip tidak disimpan agar tidak menghasilkan PDF kosong.');
+ // Render langsung dari elemen pada iframe pratinjau yang sama dengan menu Cetak Rapor.
+ // Logo kop, watermark/logo tengah, tabel, dan tanda tangan ikut dirender apa adanya.
+ const canvas=await renderReportSheetCanvas(sheet);
  const image=canvas.toDataURL('image/jpeg',0.97);let pdfBlob=null;
  const JsPdf=window.jspdf?.jsPDF||window.jsPDF||html2pdf.jsPDF;
- if(JsPdf){const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});pdf.addImage(image,'JPEG',12,10,186,277,undefined,'FAST');pdfBlob=pdf.output('blob');}
+ if(JsPdf){const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});addReportCanvasToPdf(pdf,canvas,true);pdfBlob=pdf.output('blob');}
  else{
-  // Fallback: konversi hasil canvas yang sudah terbukti berisi konten, bukan HTML rapor mentah.
-  const imageNode=document.createElement('img');imageNode.src=image;imageNode.style.cssText='display:block;width:186mm;height:277mm;object-fit:fill;background:#fff';
-  const wrapper=document.createElement('div');wrapper.style.cssText='width:186mm;height:277mm;margin:0;padding:0;background:#fff';wrapper.appendChild(imageNode);document.body.appendChild(wrapper);
-  try{pdfBlob=await html2pdf().set({margin:[10,12,10,12],image:{type:'jpeg',quality:.97},html2canvas:{scale:1,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}}).from(wrapper).outputPdf('blob');}finally{wrapper.remove();}
+  // Fallback tetap memakai gambar satu halaman dengan rasio asli.
+  const imageNode=document.createElement('img');imageNode.src=image;imageNode.style.cssText='display:block;width:186mm;height:auto;max-height:277mm;object-fit:contain;background:#fff';
+  const wrapper=document.createElement('div');wrapper.style.cssText='width:186mm;height:277mm;margin:0;padding:0;background:#fff;display:flex;align-items:center;justify-content:center';wrapper.appendChild(imageNode);document.body.appendChild(wrapper);
+  try{pdfBlob=await html2pdf().set({margin:[10,12,10,12],image:{type:'jpeg',quality:.97},html2canvas:{scale:1,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},pagebreak:{mode:[]}}).from(wrapper).outputPdf('blob');}finally{wrapper.remove();}
  }
  if(!pdfBlob||pdfBlob.size<3000)throw new Error('PDF rapor kosong atau tidak lengkap.');
  const bytes=new Uint8Array(await pdfBlob.slice(0,8).arrayBuffer());if(bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70)throw new Error('Hasil konversi bukan berkas PDF yang valid.');
@@ -443,12 +461,19 @@ async function renderGrades(){
   $('gClass').addEventListener('change',updateGradeMapelOptions);updateGradeMapelOptions();
   $('gYear').innerHTML=(o.tahun||[]).map(x=>`<option value="${esc(x.ID)}">${esc(x.TahunAjaran)}</option>`).join('');
   if(o.tahun&&o.tahun[0])$('gYear').value=o.tahun[0].ID;
+  if(wali){$('gYear').addEventListener('change',updateGradeMapelOptions);$('gSem').addEventListener('change',updateGradeMapelOptions);}
+  updateGradeMapelOptions();
   if(!(o.kelas||[]).length)$('gradeTable').innerHTML='<div class="empty">Belum ada kelas yang ditugaskan kepada akun ini.</div>';
  }catch(e){alertError(e)}
 }
 function updateGradeMapelOptions(){
- const classId=$('gClass')?.value||'';const list=sortedMapel((window.gradeOptions?.mapel||[]).filter(x=>String(x.KelasID)===String(classId)));
- $('gMapel').innerHTML=list.length?list.map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaMapel)}</option>`).join(''):'<option value="">Belum ada mata pelajaran untuk kelas ini</option>';
+ const classId=$('gClass')?.value||'';let source=(window.gradeOptions?.mapel||[]).filter(x=>String(x.KelasID)===String(classId));
+ if(USER.role==='Wali Kelas'){
+  const yearId=String($('gYear')?.value||''),semester=String($('gSem')?.value||'1');
+  const entered=new Set((window.gradeOptions?.nilaiTerisi||[]).filter(x=>String(x.KelasID)===classId&&String(x.TahunAjaranID)===yearId&&String(x.Semester)===semester).map(x=>String(x.MapelID)));
+  source=source.filter(x=>entered.has(String(x.ID)));
+ }
+ const list=sortedMapel(source);$('gMapel').innerHTML=list.length?list.map(x=>`<option value="${esc(x.ID)}">${esc(x.NamaMapel)}</option>`).join(''):`<option value="">${USER.role==='Wali Kelas'?'Belum ada mata pelajaran yang sudah diinput pada tahun ajaran dan semester ini':'Belum ada mata pelajaran untuk kelas ini'}</option>`;
 }
 
 async function loadGradeRows(){try{const c=$('gClass').value,m=$('gMapel').value,y=$('gYear').value,s=$('gSem').value;if(!c||!m){throw new Error('Belum ada mata pelajaran yang terdaftar pada kelas ini. Periksa menu Mata Pelajaran.')}const r=await gas('getGradeSheet',TOKEN,c,m,y,s);r.students=[...(r.students||[])].sort((a,b)=>compareNama(a.nama,b.nama));window.gradeStudents=r.students;window.gradeMeta={kelasId:c,mapelId:m,tahunId:y,semester:s,kkm:r.mapel.KKM,mapelNama:r.mapel.NamaMapel};$('gradeTable').innerHTML=`<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><span class="pill">${r.students.length} santri</span><div class="d-flex flex-wrap gap-1">${USER.role==='Guru Mapel'?`<button class="btn btn-outline-success btn-sm" onclick="downloadGradeTemplate()"><i class="fa fa-download me-1"></i>Template Excel</button><label class="btn btn-outline-primary btn-sm mb-0"><i class="fa fa-file-import me-1"></i>Impor Excel<input type="file" hidden accept=".xlsx,.xls,.csv" onchange="importGradeExcel(event)"></label>`:''}${USER.role==='Wali Kelas'?'':`<button class="btn btn-outline-secondary btn-sm" onclick="setGradeLock(false)">Buka Kunci</button><button class="btn btn-outline-warning btn-sm" onclick="setGradeLock(true)">Kunci Nilai</button>`}<button class="btn btn-primary btn-sm" onclick="saveGradeRows()">${USER.role==='Wali Kelas'?'Simpan Koreksi':'Simpan Nilai'}</button></div></div><div class="table-responsive"><table class="table table-bordered"><thead><tr><th>No</th><th>NIS</th><th>Nama Santri</th><th>Nilai Tugas/Kehadiran</th><th>Nilai Ulangan</th><th>Nilai Ujian Akhir</th><th>Nilai Akhir</th><th>Predikat</th></tr></thead><tbody>${r.students.map((x,i)=>`<tr data-id="${x.id}"><td>${i+1}</td><td>${esc(x.nis)}</td><td>${esc(x.nama)}</td>${['tugas','uts','uas'].map(k=>`<td><input class="form-control form-control-sm grade-${k}" type="number" min="0" max="100" value="${x[k]}" style="width:82px" oninput="calcGrade(this.closest('tr'))"></td>`).join('')}<td class="final">${x.akhir}</td><td class="pred">${x.predikat}</td></tr>`).join('')}</tbody></table></div>`}catch(e){alertError(e)}}
@@ -686,14 +711,38 @@ async function downloadReport(){
  }catch(e){alertError(e)}
 }
 
-async function downloadAllReports(){let host=null;try{
- if(USER.role!=='Wali Kelas')throw new Error('Fitur ini hanya tersedia untuk Wali Kelas.');const selected=$('rStudent')?.value;if(!selected)throw new Error('Pilih salah satu santri dari kelas yang akan diunduh.');const yearId=$('rYear')?.value,semester=$('rSem')?.value;if(!yearId||!semester)throw new Error('Pilih tahun ajaran dan semester.');
- const current=await gas('getReport',TOKEN,selected,yearId,semester),classKeys=new Set([String(current.kelas?.ID||''),String(current.kelas?.NamaKelas||''),String(current.santri?.KelasID||'')].filter(Boolean));const roster=(APPDATA.santri||[]).filter(x=>classKeys.has(String(x.KelasID||''))).sort((a,b)=>compareNama(a.Nama,b.Nama));if(!roster.length)throw new Error('Tidak ada santri aktif pada kelas ini.');
- const confirm=await Swal.fire({icon:'question',title:'Download semua rapor?',text:`${roster.length} rapor dari kelas ${current.kelas?.NamaKelas||''} akan digabung menjadi satu PDF.`,showCancelButton:true,confirmButtonText:'Buat PDF',cancelButtonText:'Batal'});if(!confirm.isConfirmed)return;
- Swal.fire({title:'Menyiapkan PDF rapor',html:`Memproses 0 dari ${roster.length} santri...`,allowOutsideClick:false,didOpen:()=>Swal.showLoading()});host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;width:186mm;background:#fff;opacity:1;z-index:2147483000;pointer-events:none;color:#111;';document.body.appendChild(host);
- for(let i=0;i<roster.length;i++){const r=await gas('getReport',TOKEN,roster[i].ID,yearId,semester),parsed=new DOMParser().parseFromString(r.html,'text/html');parsed.querySelectorAll('style').forEach(st=>host.appendChild(st.cloneNode(true)));const sheet=parsed.querySelector('.sheet');if(!sheet)throw new Error(`Format rapor ${roster[i].Nama} tidak ditemukan.`);const page=sheet.cloneNode(true);page.style.cssText+=';width:186mm;min-height:277mm;height:auto;margin:0;padding:0;overflow:visible;box-shadow:none;break-inside:avoid;page-break-inside:avoid;'+(i<roster.length-1?'break-after:page;page-break-after:always;':'');host.appendChild(page);await Promise.all([...page.querySelectorAll('img')].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,5000)})));Swal.update({html:`Memproses ${i+1} dari ${roster.length} santri...`});}
- const blob=await html2pdf().set({margin:0,image:{type:'jpeg',quality:.96},html2canvas:{scale:1.5,useCORS:true,allowTaint:false,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},pagebreak:{mode:['avoid-all','css','legacy']}}).from(host).outputPdf('blob');if(!blob||blob.size<1000)throw new Error('PDF gabungan gagal dibuat.');const base64=await blobToBase64(blob),name=`Rapor_Semua_${String(current.kelas?.NamaKelas||'Kelas').replace(/[^a-z0-9_-]/gi,'_')}_Semester_${semester}.pdf`;const saved=await gas('createAllReportsPdf',TOKEN,current.kelas.ID||current.santri.KelasID,yearId,semester,base64,name);if(!saved?.url)throw new Error('PDF gabungan belum berhasil disimpan ke Arsip Rapor.');const a=document.createElement('a');a.href=saved.downloadUrl||saved.url;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();Swal.fire('Berhasil',`${saved.savedStudents||roster.length} rapor santri berhasil digabung menjadi satu PDF dan disimpan ke Arsip Rapor.`,'success');
- }catch(e){alertError(e)}finally{host?.remove();if(Swal.isLoading())Swal.close()}}
+async function downloadAllReports(){let frame=null;try{
+ if(USER.role!=='Wali Kelas')throw new Error('Fitur ini hanya tersedia untuk Wali Kelas.');
+ const selected=$('rStudent')?.value;if(!selected)throw new Error('Pilih salah satu santri dari kelas yang akan diunduh.');
+ const yearId=$('rYear')?.value,semester=$('rSem')?.value;if(!yearId||!semester)throw new Error('Pilih tahun ajaran dan semester.');
+ const current=await gas('getReport',TOKEN,selected,yearId,semester);
+ const classKeys=new Set([String(current.kelas?.ID||''),String(current.kelas?.NamaKelas||''),String(current.santri?.KelasID||'')].filter(Boolean));
+ const roster=(APPDATA.santri||[]).filter(x=>classKeys.has(String(x.KelasID||''))).sort((a,b)=>compareNama(a.Nama,b.Nama));
+ if(!roster.length)throw new Error('Tidak ada santri aktif pada kelas ini.');
+ const confirm=await Swal.fire({icon:'question',title:'Download semua rapor?',text:`${roster.length} rapor dari kelas ${current.kelas?.NamaKelas||''} akan digabung menjadi satu PDF. Setiap santri dibuat tepat satu halaman A4.`,showCancelButton:true,confirmButtonText:'Buat PDF',cancelButtonText:'Batal'});
+ if(!confirm.isConfirmed)return;
+ const JsPdf=window.jspdf?.jsPDF||window.jsPDF||html2pdf?.jsPDF;
+ if(!JsPdf)throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi.');
+ const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+ Swal.fire({title:'Menyiapkan PDF rapor',html:`Memproses 0 dari ${roster.length} santri...`,allowOutsideClick:false,didOpen:()=>Swal.showLoading()});
+ frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff';document.body.appendChild(frame);
+ for(let i=0;i<roster.length;i++){
+  const r=await gas('getReport',TOKEN,roster[i].ID,yearId,semester);
+  const loaded=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(new Error(`Pratinjau rapor ${roster[i].Nama} gagal dimuat.`));});
+  frame.srcdoc=r.html;
+  await Promise.race([loaded,new Promise((_,reject)=>setTimeout(()=>reject(new Error(`Waktu tunggu rapor ${roster[i].Nama} habis.`)),15000))]);
+  const sheet=frame.contentDocument?.querySelector('.sheet');if(!sheet)throw new Error(`Format rapor ${roster[i].Nama} tidak ditemukan.`);
+  const canvas=await renderReportSheetCanvas(sheet);
+  addReportCanvasToPdf(pdf,canvas,i===0);
+  Swal.update({html:`Memproses ${i+1} dari ${roster.length} santri...`});
+ }
+ const blob=pdf.output('blob');if(!blob||blob.size<1000)throw new Error('PDF gabungan gagal dibuat.');
+ const base64=await blobToBase64(blob),name=`Rapor_Semua_${String(current.kelas?.NamaKelas||'Kelas').replace(/[^a-z0-9_-]/gi,'_')}_Semester_${semester}.pdf`;
+ const saved=await gas('createAllReportsPdf',TOKEN,current.kelas.ID||current.santri.KelasID,yearId,semester,base64,name);
+ if(!saved?.url)throw new Error('PDF gabungan belum berhasil disimpan ke Arsip Rapor.');
+ const a=document.createElement('a');a.href=saved.downloadUrl||saved.url;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();
+ Swal.fire('Berhasil',`${saved.savedStudents||roster.length} rapor berhasil digabung. Setiap santri tepat satu halaman A4 dengan tampilan yang mengikuti Cetak Rapor.`,'success');
+ }catch(e){alertError(e)}finally{frame?.remove();if(Swal.isLoading())Swal.close()}}
 
 async function renderArchive(){
  if(!['Admin','Wali Kelas'].includes(USER.role))return;
