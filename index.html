@@ -84,6 +84,60 @@
 .section{display:none}.section.active{display:block}.pill{background:#e8f5ef;color:var(--green);border-radius:30px;padding:5px 10px;font-size:10px;font-weight:700}
 .mobile-menu{display:none}.empty{text-align:center;padding:35px;color:#94a39c}
 @media(max-width:850px){.sidebar{transform:translateX(-100%);transition:.25s}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.mobile-menu{display:inline-block}.content{padding:20px 15px}.topbar{padding:0 16px}}
+
+/* Penyesuaian responsif lintas peran: Admin, Guru Mapel, Wali Kelas, dan Santri. */
+html,body{width:100%;max-width:100%;min-height:100%;}
+body{overflow-x:clip;-webkit-text-size-adjust:100%;}
+.app,.main,.content,.section,#master,#dashboard,#grades,#progress,#homeroom,#report,#leger,#archive,#settings,#report_subjects{min-width:0;max-width:100%;}
+.main{width:auto;}
+.content{overflow-x:clip;overflow-y:visible;padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+.content>*{min-width:0;max-width:100%;}
+.row{min-width:0;}
+.cardx{min-width:0;max-width:100%;}
+.table-responsive{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+.table-responsive>.table{width:max-content;min-width:100%;margin-bottom:0;}
+.table-responsive th,.table-responsive td{white-space:nowrap;}
+img,canvas,svg,video{max-width:100%;}
+.form-control,.form-select,.input-group{min-width:0;max-width:100%;}
+input,select,textarea,button{max-width:100%;}
+.page-title{overflow-wrap:anywhere;}
+.modal-dialog{max-width:calc(100% - 1rem);}
+@media(max-width:850px){
+ .sidebar{width:min(285px,86vw);max-width:86vw;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom));}
+ .main{width:100%;min-width:0;}
+ .topbar{min-height:64px;height:auto;max-width:100%;gap:10px;padding:10px 12px;flex-wrap:wrap;}
+ .topbar>div{min-width:0;}
+ .topbar>div:first-child{flex:1 1 58%;}
+ .topbar>div:last-child{flex:0 1 auto;margin-left:auto;}
+ .topbar small{font-size:10px;}
+ .content{padding:18px 12px calc(24px + env(safe-area-inset-bottom));}
+ .page-title{font-size:clamp(18px,5vw,23px);}
+ .cardx{padding:15px;border-radius:13px;}
+ .stat-num{font-size:clamp(20px,5vw,27px);}
+ .d-flex.justify-content-between{flex-wrap:wrap;}
+ .table-responsive{margin-left:0;margin-right:0;}
+ .modal{--bs-modal-margin:.5rem;}
+ .modal-dialog{width:calc(100% - 1rem);max-width:calc(100% - 1rem);margin:.5rem auto;}
+ .modal-body{max-width:100%;overflow-x:auto;}
+}
+@media(max-width:576px){
+ .topbar{align-items:center;padding:9px 10px;}
+ .topbar>div:first-child{gap:8px!important;flex:1 1 100%;}
+ .topbar>div:last-child{flex:1 1 100%;justify-content:flex-end;}
+ .topbar #topTitle{font-size:13px;line-height:1.35;}
+ .topbar .mobile-menu{flex:0 0 auto;padding:6px 10px;}
+ .content{padding:14px 9px calc(22px + env(safe-area-inset-bottom));}
+ .cardx{padding:12px;}
+ .page-title{line-height:1.35;}
+ .btn{white-space:normal;}
+ .d-flex.gap-2,.d-flex.gap-3{gap:.45rem!important;}
+ .form-control,.form-select{font-size:16px;}
+ .table-responsive>.table{font-size:11px;}
+ .table thead th{padding:9px 10px;font-size:10px;}
+ .table tbody td{padding:9px 10px;font-size:11px;}
+ .empty{padding:22px 12px;}
+ .login-wrap{min-height:100vh;min-height:100dvh;}
+}
 </style>
 </head>
 <body>
