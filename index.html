@@ -617,6 +617,7 @@ function invalidateLegerContext(){window.currentLeger=null;window.currentLegerMe
 async function loadLeger(){
  try{
   const kelasId=$('lClass').value,tahunId=$('lYear').value,semester=$('lSem').value,seq=window.legerLoadSeq=(window.legerLoadSeq||0)+1;const d=await gas('getLegerData',TOKEN,kelasId,tahunId,semester);if(seq!==window.legerLoadSeq||kelasId!==$('lClass').value||tahunId!==$('lYear').value||semester!==$('lSem').value)return;window.currentLeger=d;window.currentLegerMeta={kelasId,tahunId,semester};
+  if(!Array.isArray(d.subjects)||!d.subjects.length){$('legerPreview').innerHTML='<div class="empty">Belum ada nilai akhir mata pelajaran yang diunggah untuk kelas, tahun ajaran, dan semester ini.</div>';return;}
   const heads=d.subjects.map(m=>`<th>${esc(m.NamaMapel)}</th>`).join('');
  const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(r.jumlah):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
   const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(d.subjectTotals[m.ID]):''}</b></td>`).join('');
@@ -676,6 +677,9 @@ $('legerPreview').innerHTML=`
   <button class="btn btn-outline-success btn-sm" onclick="printLeger()">
     <i class="fa fa-print me-1"></i>Cetak
   </button>
+  <button class="btn btn-outline-primary btn-sm" onclick="downloadLegerExcel()">
+    <i class="fa fa-file-excel me-1"></i>Unduh Excel
+  </button>
   <button class="btn btn-primary btn-sm" onclick="downloadLegerPdf()">
     <i class="fa fa-file-pdf me-1"></i>Unduh PDF
   </button>
@@ -723,6 +727,29 @@ $('legerPreview').innerHTML=`
 </div>
 `;
 
+ }catch(e){alertError(e)}
+}
+function downloadLegerExcel(){
+ try{
+  const d=window.currentLeger,m=window.currentLegerMeta;
+  if(!d||!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Pilihan leger berubah. Tampilkan leger terlebih dahulu sebelum mengunduh Excel.');
+  if(!d.subjects?.length)throw new Error('Belum ada mata pelajaran yang memiliki nilai untuk diekspor.');
+  if(typeof XLSX==='undefined')throw new Error('Fitur Excel belum termuat. Muat ulang halaman, lalu coba kembali.');
+  const subjects=d.subjects||[],headers=['No','Nama Santri','NISN / NIS',...subjects.map(x=>x.NamaMapel),'Jumlah','Rata-rata','Rank'];
+  const data=[
+   ['LEGER NILAI SANTRI'],
+   ['Kelas',d.kelas?.NamaKelas||'','Tahun Ajaran',d.tahun||''],
+   ['Semester',String(d.semester)==='1'?'Ganjil':'Genap'],
+   [],headers,
+   ...(d.rows||[]).map((r,i)=>[i+1,r.nama||'', [r.nisn,r.nis].filter(Boolean).join(' / '),...subjects.map(m=>r.nilai?.[m.ID]??''),r.count?r.jumlah:'',r.rata??'',r.rank??'']),
+   [],['Jumlah','','',...subjects.map(m=>d.subjectCounts?.[m.ID]?d.subjectTotals?.[m.ID]:''),d.totalAll??'','',''],
+   ['Rata-rata kelas','','',...subjects.map(m=>d.subjectAverages?.[m.ID]??''),d.classAverage??'','','']
+  ];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:7},{wch:30},{wch:18},...subjects.map(()=>({wch:16})),{wch:12},{wch:14},{wch:9}];
+  const lastCol=headers.length-1;ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:lastCol}}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Leger Nilai');
+  const safe=v=>String(v||'').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'');
+  XLSX.writeFile(wb,`Leger_Nilai_${safe(d.kelas?.NamaKelas||'Kelas')}_${safe(d.tahun||'TahunAjaran')}_Semester_${safe(d.semester)}.xlsx`);
  }catch(e){alertError(e)}
 }
 function printLeger(){const el=$('legerPreview');if(!el)return;const win=window.open('','_blank');if(!win){Swal.fire('Pop-up diblokir','Izinkan pop-up browser untuk mencetak leger.','warning');return;}win.document.write(`<!doctype html><html><head><title>Leger Nilai</title><style>@page{size:A3 landscape;margin:8mm}body{font:8px Arial}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:8px}th,td{border:1px solid #222;padding:3px;text-align:center;font-size:7px}th{background:#eee}button,.btn{display:none!important}.text-start{text-align:left}h5{margin:0 0 4px}</style></head><body>${el.innerHTML}</body></html>`);win.document.close();win.focus();setTimeout(()=>win.print(),400)}
