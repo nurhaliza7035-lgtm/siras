@@ -598,7 +598,7 @@ async function saveOneHomeroomGrade(btn){
  try{btn.disabled=true;await gas('saveGrades',TOKEN,{...m,rows:[row]});await loadHomeroomGrades();Swal.fire('Tersimpan','Koreksi nilai berhasil disimpan.','success')}catch(e){alertError(e)}finally{btn.disabled=false}
 }
 async function saveAllHomeroomGrades(){
- const m=window.homeGradeMeta, rows=[...document.querySelectorAll('#homeGradeTable tbody tr[data-id]')].filter(tr=>tr.dataset.grade).map(tr=>({santriId:tr.dataset.id,Tugas:tr.querySelector('.hr-tugas').value,UTS:tr.querySelector('.hr-uts').value,UAS:tr.querySelector('.hr-uas').value}));
+ const m=window.homeGradeMeta, rows=[...document.querySelectorAll('#homeGradeTable tbody tr[data-id]')].map(tr=>({santriId:tr.dataset.id,Tugas:tr.querySelector('.hr-tugas').value,UTS:tr.querySelector('.hr-uts').value,UAS:tr.querySelector('.hr-uas').value}));
  if(!rows.length){Swal.fire('Informasi','Belum ada nilai guru yang dapat dikoreksi.','info');return;}
  try{await gas('saveGrades',TOKEN,{...m,rows});await loadHomeroomGrades();Swal.fire('Tersimpan','Semua koreksi nilai berhasil disimpan.','success')}catch(e){alertError(e)}
 }
