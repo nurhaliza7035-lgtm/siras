@@ -642,13 +642,13 @@ function invalidateLegerContext(){window.currentLeger=null;window.currentLegerMe
 function formatLegerTotal(value){
  if(value===null||value===undefined||value==='')return '';
  const n=Number(value);if(!Number.isFinite(n))return value;
- return String(Number((Math.trunc(n*10)/10).toFixed(1)));
+ return String(Number((Math.round((n+Number.EPSILON)*10)/10).toFixed(1)));
 }
 async function loadLeger(){
  try{
   const kelasId=$('lClass').value,tahunId=$('lYear').value,semester=$('lSem').value,seq=window.legerLoadSeq=(window.legerLoadSeq||0)+1;const d=await gas('getLegerData',TOKEN,kelasId,tahunId,semester);if(seq!==window.legerLoadSeq||kelasId!==$('lClass').value||tahunId!==$('lYear').value||semester!==$('lSem').value)return;window.currentLeger=d;window.currentLegerMeta={kelasId,tahunId,semester};
   const heads=d.subjects.map(m=>`<th>${esc(m.NamaMapel)}</th>`).join('');
- const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(r.jumlah):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
+ const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(formatLegerTotal(r.jumlah)):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
   const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(formatLegerTotal(d.subjectTotals[m.ID])):''}</b></td>`).join('');
   const averages=d.subjects.map(m=>`<td><b>${esc(d.subjectAverages[m.ID])}</b></td>`).join('');
   // Baris leger mengikuti jumlah santri aktif pada kelas yang dipilih.
@@ -764,7 +764,7 @@ function downloadLegerExcel(){
   if(!d||!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Tampilkan leger terbaru terlebih dahulu sebelum mengunduh Excel.');
   if(typeof XLSX==='undefined')throw new Error('Komponen Excel belum termuat. Muat ulang aplikasi.');
   const rows=[['LEGER NILAI SANTRI'],['Kelas',d.kelas?.NamaKelas||'','Tahun Ajaran',d.tahun||'','Semester',String(d.semester)==='1'?'Ganjil':'Genap'],[],['No','Nama Santri','NISN / NIS',...d.subjects.map(x=>x.NamaMapel),'Jumlah','Rata-rata','Rank']];
-  d.rows.forEach((r,i)=>rows.push([i+1,r.nama,[r.nisn,r.nis].filter(Boolean).join(' / '),...d.subjects.map(s=>r.nilai?.[s.ID]??''),r.count?r.jumlah:'',r.rata??'',r.rank??'']));
+  d.rows.forEach((r,i)=>rows.push([i+1,r.nama,[r.nisn,r.nis].filter(Boolean).join(' / '),...d.subjects.map(s=>r.nilai?.[s.ID]??''),r.count?formatLegerTotal(r.jumlah):'',r.rata??'',r.rank??'']));
   rows.push(['','Jumlah','',...d.subjects.map(s=>d.subjectCounts?.[s.ID]?formatLegerTotal(d.subjectTotals?.[s.ID]):''),formatLegerTotal(d.totalAll),'','']);
   rows.push(['','Rata-rata kelas','',...d.subjects.map(s=>d.subjectAverages?.[s.ID]??''),d.classAverage??'','','']);
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:6},{wch:28},{wch:20},...d.subjects.map(()=>({wch:16})),{wch:12},{wch:12},{wch:8}];
