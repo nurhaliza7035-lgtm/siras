@@ -274,13 +274,13 @@ async function renderElementToPdfBase64(element,orientation='portrait'){
  const blob=await worker;return {blob,base64:await blobToBase64(blob)};
 }
 function addReportCanvasToPdf(pdf,canvas,firstPage=false){
- const pageW=210,pageH=297,marginX=12,marginY=10,availableW=pageW-marginX*2,availableH=pageH-marginY*2;
+ const pageW=210,pageH=330,marginX=10,marginY=10,availableW=pageW-marginX*2,availableH=pageH-marginY*2;
  const ratio=canvas.width/canvas.height;
  let w=availableW,h=w/ratio;
  if(h>availableH){h=availableH;w=h*ratio;}
  const x=(pageW-w)/2,y=(pageH-h)/2;
- if(!firstPage)pdf.addPage('a4','portrait');
- pdf.addImage(canvas.toDataURL('image/jpeg',0.97),'JPEG',x,y,w,h,undefined,'FAST');
+ if(!firstPage)pdf.addPage([210,330],'portrait');
+ pdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',x,y,w,h,undefined,'FAST');
 }
 async function waitReportImages(root){
  await root.ownerDocument?.fonts?.ready;
@@ -307,12 +307,12 @@ async function renderReportFramePdfBase64(frame){
  const canvas=await renderReportSheetCanvas(sheet);
  const image=canvas.toDataURL('image/jpeg',0.97);let pdfBlob=null;
  const JsPdf=window.jspdf?.jsPDF||window.jsPDF||html2pdf.jsPDF;
- if(JsPdf){const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});addReportCanvasToPdf(pdf,canvas,true);pdfBlob=pdf.output('blob');}
+ if(JsPdf){const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:[210,330],compress:true});addReportCanvasToPdf(pdf,canvas,true);pdfBlob=pdf.output('blob');}
  else{
   // Fallback tetap memakai gambar satu halaman dengan rasio asli.
-  const imageNode=document.createElement('img');imageNode.src=image;imageNode.style.cssText='display:block;width:186mm;height:auto;max-height:277mm;object-fit:contain;background:#fff';
-  const wrapper=document.createElement('div');wrapper.style.cssText='width:186mm;height:277mm;margin:0;padding:0;background:#fff;display:flex;align-items:center;justify-content:center';wrapper.appendChild(imageNode);document.body.appendChild(wrapper);
-  try{pdfBlob=await html2pdf().set({margin:[10,12,10,12],image:{type:'jpeg',quality:.97},html2canvas:{scale:1,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},pagebreak:{mode:[]}}).from(wrapper).outputPdf('blob');}finally{wrapper.remove();}
+  const imageNode=document.createElement('img');imageNode.src=image;imageNode.style.cssText='display:block;width:190mm;height:auto;max-height:310mm;object-fit:contain;background:#fff';
+  const wrapper=document.createElement('div');wrapper.style.cssText='width:190mm;height:310mm;margin:0;padding:0;background:#fff;display:flex;align-items:center;justify-content:center';wrapper.appendChild(imageNode);document.body.appendChild(wrapper);
+  try{pdfBlob=await html2pdf().set({margin:0,image:{type:'jpeg',quality:.94},html2canvas:{scale:1,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:[210,330],orientation:'portrait',compress:true},pagebreak:{mode:[]}}).from(wrapper).outputPdf('blob');}finally{wrapper.remove();}
  }
  if(!pdfBlob||pdfBlob.size<3000)throw new Error('PDF rapor kosong atau tidak lengkap.');
  const bytes=new Uint8Array(await pdfBlob.slice(0,8).arrayBuffer());if(bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70)throw new Error('Hasil konversi bukan berkas PDF yang valid.');
@@ -639,21 +639,23 @@ async function renderLeger(){
  try{const o=await gas('getHomeroomData',TOKEN);window.legerOptions=o;$('lClass').innerHTML=(o.kelas||[]).map(c=>`<option value="${esc(c.ID)}">${esc(c.NamaKelas)}</option>`).join('');$('lYear').innerHTML=(o.tahun||[]).map(y=>`<option value="${esc(y.ID)}">${esc(y.TahunAjaran)}</option>`).join('');const y=o.tahun?.find(x=>String(x.Status||'').toLowerCase()==='aktif')||o.tahun?.[0];if(y)$('lYear').value=y.ID;$('lClass').addEventListener('change',invalidateLegerContext);$('lYear').addEventListener('change',invalidateLegerContext);$('lSem').addEventListener('change',invalidateLegerContext);if(!o.kelas?.length)$('legerPreview').innerHTML='<div class="empty">Belum ada kelas yang dapat diakses.</div>';}catch(e){alertError(e)}
 }
 function invalidateLegerContext(){window.currentLeger=null;window.currentLegerMeta=null;window.legerLoadSeq=(window.legerLoadSeq||0)+1;}
-function formatLegerTotal(value){
+function formatSirasNumber(value,maxDecimals=1){
  if(value===null||value===undefined||value==='')return '';
  const n=Number(value);if(!Number.isFinite(n))return value;
- return String(Number((Math.trunc(n*10)/10).toFixed(1)));
+ const rounded=Number(n.toFixed(maxDecimals));
+ return String(rounded);
 }
+function formatLegerTotal(value){return formatSirasNumber(value,1)}
 async function loadLeger(){
  try{
   const kelasId=$('lClass').value,tahunId=$('lYear').value,semester=$('lSem').value,seq=window.legerLoadSeq=(window.legerLoadSeq||0)+1;const d=await gas('getLegerData',TOKEN,kelasId,tahunId,semester);if(seq!==window.legerLoadSeq||kelasId!==$('lClass').value||tahunId!==$('lYear').value||semester!==$('lSem').value)return;window.currentLeger=d;window.currentLegerMeta={kelasId,tahunId,semester};
   const heads=d.subjects.map(m=>`<th>${esc(m.NamaMapel)}</th>`).join('');
- const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(r.jumlah):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
+ const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(formatSirasNumber(r.nilai[m.ID],1))}</td>`).join('')}<td><b>${r.count?esc(formatSirasNumber(r.jumlah,1)):''}</b></td><td>${esc(formatSirasNumber(r.rata,1))}</td><td>${r.rank||''}</td></tr>`).join('');
   const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(formatLegerTotal(d.subjectTotals[m.ID])):''}</b></td>`).join('');
-  const averages=d.subjects.map(m=>`<td><b>${esc(d.subjectAverages[m.ID])}</b></td>`).join('');
+  const averages=d.subjects.map(m=>`<td><b>${esc(formatSirasNumber(d.subjectAverages[m.ID],1))}</b></td>`).join('');
   // Baris leger mengikuti jumlah santri aktif pada kelas yang dipilih.
   const blanks='';
-  const summary=`<tr class="table-light fw-bold"><td colspan="3">Jumlah</td>${totals}<td>${d.totalAll!==null&&d.totalAll!==undefined&&d.totalAll!==''?esc(formatLegerTotal(d.totalAll)):''}</td><td></td><td></td></tr><tr class="table-light fw-bold"><td colspan="3">Rata-rata kelas</td>${averages}<td>${esc(d.classAverage)}</td><td></td><td></td></tr>`;
+  const summary=`<tr class="table-light fw-bold"><td colspan="3">Jumlah</td>${totals}<td>${d.totalAll!==null&&d.totalAll!==undefined&&d.totalAll!==''?esc(formatLegerTotal(d.totalAll)):''}</td><td></td><td></td></tr><tr class="table-light fw-bold"><td colspan="3">Rata-rata kelas</td>${averages}<td>${esc(formatSirasNumber(d.classAverage,1))}</td><td></td><td></td></tr>`;
   
 $('legerPreview').innerHTML=`
 <style>
@@ -702,7 +704,10 @@ $('legerPreview').innerHTML=`
   ${d.rows.length} Santri
 </div>
 
-<div class="d-flex justify-content-end gap-2 mb-3 no-print">
+<div class="d-flex justify-content-end gap-2 mb-3 no-print flex-wrap">
+  <button class="btn btn-outline-primary btn-sm" onclick="exportLegerExcel()">
+    <i class="fa fa-file-excel me-1"></i>Unduh Excel
+  </button>
   <button class="btn btn-outline-success btn-sm" onclick="printLeger()">
     <i class="fa fa-print me-1"></i>Cetak
   </button>
@@ -755,13 +760,54 @@ $('legerPreview').innerHTML=`
 
  }catch(e){alertError(e)}
 }
+function exportLegerExcel(){
+ try{
+  const d=window.currentLeger,m=window.currentLegerMeta;
+  if(!d||!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Tampilkan leger terlebih dahulu sebelum mengunduh Excel.');
+  if(typeof XLSX==='undefined')throw new Error('Komponen Excel belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.');
+  const headers=['No','Nama Santri','NISN','NIS',...d.subjects.map(x=>x.NamaMapel),'Jumlah','Rata-rata','Rank'];
+  const rows=d.rows.map((r,i)=>[i+1,r.nama||'',r.nisn||'',r.nis||'',...d.subjects.map(x=>{const v=r.nilai?.[x.ID];return v===''||v===null||v===undefined?'':Number.isFinite(Number(v))?Number(formatSirasNumber(v,1)):v;}),r.count?Number(formatSirasNumber(r.jumlah,1)):'',r.rata===''?'':Number(formatSirasNumber(r.rata,1)),r.rank||'']);
+  const total=['','Jumlah','','',...d.subjects.map(x=>d.subjectCounts?.[x.ID]?Number(formatSirasNumber(d.subjectTotals?.[x.ID],1)):'') ,d.totalAll===null||d.totalAll===undefined?'':Number(formatSirasNumber(d.totalAll,1)),'',''];
+  const average=['','Rata-rata kelas','','',...d.subjects.map(x=>d.subjectAverages?.[x.ID]===''?'':Number(formatSirasNumber(d.subjectAverages[x.ID],1))),'',d.classAverage===''?'':Number(formatSirasNumber(d.classAverage,1)),''];
+  const ws=XLSX.utils.aoa_to_sheet([['LEGER NILAI SANTRI'],[`${d.kelas?.NamaKelas||''} | ${d.tahun||''} | Semester ${String(d.semester)==='1'?'Ganjil':'Genap'}`],[],headers,...rows,total,average]);
+  ws['!cols']=[{wch:6},{wch:30},{wch:18},{wch:16},...d.subjects.map(()=>({wch:18})),{wch:12},{wch:12},{wch:8}];
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:headers.length-1}},{s:{r:1,c:0},e:{r:1,c:headers.length-1}}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Leger Nilai');
+  const safe=String(d.kelas?.NamaKelas||'Kelas').replace(/[^a-z0-9_-]/gi,'_');
+  XLSX.writeFile(wb,`Leger_${safe}_Semester_${d.semester}.xlsx`);
+ }catch(e){alertError(e)}
+}
+
 function printLeger(){const el=$('legerPreview');if(!el)return;const win=window.open('','_blank');if(!win){Swal.fire('Pop-up diblokir','Izinkan pop-up browser untuk mencetak leger.','warning');return;}win.document.write(`<!doctype html><html><head><title>Leger Nilai</title><style>@page{size:A3 landscape;margin:8mm}body{font:8px Arial}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:8px}th,td{border:1px solid #222;padding:3px;text-align:center;font-size:7px}th{background:#eee}button,.btn{display:none!important}.text-start{text-align:left}h5{margin:0 0 4px}</style></head><body>${el.innerHTML}</body></html>`);win.document.close();win.focus();setTimeout(()=>win.print(),400)}
+async function renderLegerPdfBase64(source){
+ if(typeof html2canvas==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi dan coba kembali.');
+ const JsPdf=await ensureSirasJsPdf();
+ const clone=source.cloneNode(true);clone.querySelectorAll('button,.btn').forEach(x=>x.remove());
+ clone.style.width='max-content';clone.style.maxWidth='none';clone.style.background='#fff';clone.style.padding='12px';
+ const responsive=clone.querySelector('.table-responsive'),table=clone.querySelector('#legerTable');
+ if(responsive){responsive.style.overflow='visible';responsive.style.width='max-content';responsive.style.maxWidth='none';}
+ if(table){table.style.width='max-content';table.style.minWidth='0';table.style.maxWidth='none';}
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-100000px;top:0;z-index:-1;background:#fff;width:max-content;max-width:none;';host.appendChild(clone);document.body.appendChild(host);
+ try{
+  await waitReportImages(clone);
+  const width=Math.max(clone.scrollWidth,clone.getBoundingClientRect().width,900),height=Math.max(clone.scrollHeight,clone.getBoundingClientRect().height,300);
+  const canvas=await html2canvas(clone,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#fff',logging:false,windowWidth:width,windowHeight:height,scrollX:0,scrollY:0});
+  if(!canvas.width||!canvas.height)throw new Error('Isi leger gagal dirender menjadi gambar PDF.');
+  const pdf=new JsPdf({orientation:'landscape',unit:'mm',format:'a3',compress:true});
+  const pageW=420,pageH=297,margin=8,availableW=pageW-margin*2,availableH=pageH-margin*2,ratio=canvas.width/canvas.height;
+  let w=availableW,h=w/ratio;if(h>availableH){h=availableH;w=h*ratio;}
+  const x=(pageW-w)/2,y=(pageH-h)/2;
+  pdf.addImage(canvas.toDataURL('image/jpeg',.94),'JPEG',x,y,w,h,undefined,'FAST');
+  const blob=pdf.output('blob');if(!blob||blob.size<3000)throw new Error('PDF leger kosong atau tidak lengkap.');
+  const signature= new Uint8Array(await blob.slice(0,8).arrayBuffer());if(signature[0]!==37||signature[1]!==80||signature[2]!==68||signature[3]!==70)throw new Error('Hasil ekspor leger bukan berkas PDF yang valid.');
+  return {blob,base64:await blobToBase64(blob)};
+ }finally{host.remove();}
+}
 async function downloadLegerPdf(){
  try{
   const m=window.currentLegerMeta;if(!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Pilihan leger berubah. Tampilkan leger terlebih dahulu sebelum mengunduh PDF.');const source=$('legerPreview');if(!source||!source.innerHTML.trim())throw new Error('Tampilkan leger terlebih dahulu.');
-  const clone=source.cloneNode(true);clone.querySelectorAll('button,.btn').forEach(x=>x.remove());
   const name=`Leger_${$('lClass').selectedOptions[0]?.textContent||'Kelas'}_Semester_${$('lSem').value}.pdf`;
-  const pdf=await renderElementToPdfBase64(clone,'landscape');
+  const pdf=await renderLegerPdfBase64(source);
   const r=await gas('createLegerPdf',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value,{pdfBase64:pdf.base64,name});
   if(!r?.url)throw new Error('PDF leger tidak berhasil disimpan.');window.open(r.url,'_blank');
  }catch(e){alertError(e)}
@@ -791,7 +837,7 @@ async function makeReport(){
   $('reportPreview').innerHTML=`<div class="d-flex gap-2 flex-wrap mb-3">
    <button class="btn btn-outline-success" onclick="printReport()"><i class="fa fa-print me-1"></i>Cetak Rapor</button>
    <button class="btn btn-primary" onclick="downloadReport()"><i class="fa fa-file-pdf me-1"></i>Simpan Arsip & Unduh PDF</button>${USER.role==='Wali Kelas'?'<button class="btn btn-outline-primary" onclick="downloadAllReports()"><i class="fa fa-file-pdf me-1"></i>Arsip & Unduh Semua Rapor (PDF)</button>':''}
-   </div><div class="border rounded bg-white p-2"><iframe id="reportFrame" title="Pratinjau Rapor" style="width:100%;height:1050px;border:0"></iframe></div>`;
+   </div><div class="border rounded bg-white p-2"><iframe id="reportFrame" title="Pratinjau Rapor" style="width:100%;height:1200px;border:0"></iframe></div>`;
   const frame=$('reportFrame');const loaded=new Promise(resolve=>{frame.addEventListener('load',resolve,{once:true});});frame.srcdoc=r.html;await Promise.race([loaded,new Promise(resolve=>setTimeout(resolve,10000))]);if(!frame.contentDocument?.querySelector('.sheet'))throw new Error('Pratinjau rapor gagal dimuat. Silakan klik Lihat Rapor kembali.');
  }catch(e){alertError(e)}
 }
@@ -801,12 +847,12 @@ async function printReport(){
  win.document.open();win.document.write(window.currentReportData.html);win.document.close();win.onload=()=>{
   const sheet=win.document.querySelector('.sheet'),content=win.document.querySelector('.content');
   if(sheet&&content){
-   const availableHeight=277*96/25.4;
+   const availableHeight=310*96/25.4;
    const naturalHeight=Math.max(content.scrollHeight,content.getBoundingClientRect().height);
    const scale=Math.min(1,availableHeight/Math.max(1,naturalHeight));
    content.style.transformOrigin='top left';content.style.transform=`scale(${scale})`;
    content.style.width=`${100/scale}%`;
-   sheet.style.height='277mm';sheet.style.minHeight='277mm';sheet.style.maxHeight='277mm';sheet.style.overflow='hidden';
+   sheet.style.height='310mm';sheet.style.minHeight='310mm';sheet.style.maxHeight='310mm';sheet.style.overflow='hidden';
   }
   win.focus();setTimeout(()=>win.print(),250);
  };
@@ -829,31 +875,36 @@ async function downloadAllReports(){let frame=null;try{
  const selected=$('rStudent')?.value;if(!selected)throw new Error('Pilih salah satu santri dari kelas yang akan diunduh.');
  const yearId=$('rYear')?.value,semester=$('rSem')?.value;if(!yearId||!semester)throw new Error('Pilih tahun ajaran dan semester.');
  const current=await gas('getReport',TOKEN,selected,yearId,semester);
- const classKeys=new Set([String(current.kelas?.ID||''),String(current.kelas?.NamaKelas||''),String(current.santri?.KelasID||'')].filter(Boolean));
- const roster=(APPDATA.santri||[]).filter(x=>classKeys.has(String(x.KelasID||''))).sort((a,b)=>compareNama(a.Nama,b.Nama));
+ const normalizeKey=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const classKeys=new Set([current.kelas?.ID,current.kelas?.NamaKelas,current.santri?.KelasID].map(normalizeKey).filter(Boolean));
+ const isActiveStudent=x=>!['NONAKTIF','INACTIVE'].includes(String(x?.Status||'').toUpperCase().replace(/[^A-Z]/g,''));
+ const roster=(APPDATA.santri||[]).filter(x=>classKeys.has(normalizeKey(x.KelasID))&&isActiveStudent(x)&&x.ID).sort((a,b)=>compareNama(a.Nama,b.Nama));
  if(!roster.length)throw new Error('Tidak ada santri aktif pada kelas ini.');
- const confirm=await Swal.fire({icon:'question',title:'Download semua rapor?',text:`${roster.length} rapor dari kelas ${current.kelas?.NamaKelas||''} akan digabung menjadi satu PDF. Setiap santri dibuat tepat satu halaman A4.`,showCancelButton:true,confirmButtonText:'Buat PDF',cancelButtonText:'Batal'});
+ const confirm=await Swal.fire({icon:'question',title:'Download semua rapor?',text:`${roster.length} rapor dari kelas ${current.kelas?.NamaKelas||''} akan digabung menjadi satu PDF. Setiap santri dibuat tepat satu halaman F4 (21 × 33 cm).`,showCancelButton:true,confirmButtonText:'Buat PDF',cancelButtonText:'Batal'});
  if(!confirm.isConfirmed)return;
  const JsPdf=await ensureSirasJsPdf();
- const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+ const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:[210,330],compress:true});
  Swal.fire({title:'Menyiapkan PDF rapor',html:`Memproses 0 dari ${roster.length} santri...`,allowOutsideClick:false,didOpen:()=>Swal.showLoading()});
- frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff';document.body.appendChild(frame);
+ frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:330mm;border:0;background:#fff';document.body.appendChild(frame);
  for(let i=0;i<roster.length;i++){
   const r=await gas('getReport',TOKEN,roster[i].ID,yearId,semester);
   const loaded=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(new Error(`Pratinjau rapor ${roster[i].Nama} gagal dimuat.`));});
   frame.srcdoc=r.html;
   await Promise.race([loaded,new Promise((_,reject)=>setTimeout(()=>reject(new Error(`Waktu tunggu rapor ${roster[i].Nama} habis.`)),15000))]);
   const sheet=frame.contentDocument?.querySelector('.sheet');if(!sheet)throw new Error(`Format rapor ${roster[i].Nama} tidak ditemukan.`);
+  await waitReportImages(sheet);
   const canvas=await renderReportSheetCanvas(sheet);
   addReportCanvasToPdf(pdf,canvas,i===0);
   Swal.update({html:`Memproses ${i+1} dari ${roster.length} santri...`});
  }
+ if(pdf.getNumberOfPages()!==roster.length)throw new Error(`Jumlah halaman PDF tidak sesuai. Seharusnya ${roster.length} halaman, terbentuk ${pdf.getNumberOfPages()}.`);
  const blob=pdf.output('blob');if(!blob||blob.size<1000)throw new Error('PDF gabungan gagal dibuat.');
+ if(blob.size>20*1024*1024)throw new Error('Ukuran PDF gabungan melebihi batas 20 MB. Coba unduh per kelas dengan jumlah santri lebih sedikit atau gunakan koneksi stabil.');
  const base64=await blobToBase64(blob),name=`Rapor_Semua_${String(current.kelas?.NamaKelas||'Kelas').replace(/[^a-z0-9_-]/gi,'_')}_Semester_${semester}.pdf`;
  const saved=await gas('createAllReportsPdf',TOKEN,current.kelas.ID||current.santri.KelasID,yearId,semester,base64,name);
  if(!saved?.url)throw new Error('PDF gabungan belum berhasil disimpan ke Arsip Rapor.');
  const a=document.createElement('a');a.href=saved.downloadUrl||saved.url;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();
- Swal.fire('Berhasil',`${saved.savedStudents||roster.length} rapor berhasil digabung. Setiap santri tepat satu halaman A4 dengan tampilan yang mengikuti Cetak Rapor.`,'success');
+ Swal.fire('Berhasil',`${saved.savedStudents||roster.length} rapor berhasil digabung. Setiap santri tepat satu halaman F4 (21 × 33 cm) dengan kop surat di bagian atas.`,'success');
  }catch(e){alertError(e)}finally{frame?.remove();if(Swal.isLoading())Swal.close()}}
 
 async function renderArchive(){
