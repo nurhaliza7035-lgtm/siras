@@ -13,6 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{--green:#0E6B4F;--dark:#064E3B;--gold:#D4AF37;--bg:#f4f7f6;--ink:#1f2937}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:var(--ink);font-size:14px}
@@ -242,6 +243,30 @@ async function callSirasApi(fn,args,retry=true){
  const data=await res.json().catch(()=>({}));if(!res.ok||!data.success)throw new Error(data.error||`Permintaan ${fn} gagal.`);return data.data;
 }
 function gas(fn,...args){const useLoader=SIRAS_LOADING_ACTIONS.has(fn);if(useLoader)showSirasLoading();return callSirasApi(fn,args).finally(()=>{if(useLoader)hideSirasLoading()})}
+let SIRAS_JSPDF_LOADING=null;
+async function ensureSirasJsPdf(){
+ const getCtor=()=>window.jspdf?.jsPDF||window.jsPDF||window.html2pdf?.jsPDF;
+ let Ctor=getCtor();if(Ctor)return Ctor;
+ if(SIRAS_JSPDF_LOADING)return SIRAS_JSPDF_LOADING;
+ SIRAS_JSPDF_LOADING=(async()=>{
+  const urls=[
+   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+   'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'
+  ];
+  for(const url of urls){
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement('script');script.src=url;script.async=true;
+     script.onload=resolve;script.onerror=()=>{script.remove();reject(new Error('Gagal memuat '+url));};
+     document.head.appendChild(script);
+    });
+    Ctor=getCtor();if(Ctor)return Ctor;
+   }catch(e){}
+  }
+  throw new Error('Komponen PDF (jsPDF) tidak dapat dimuat. Periksa koneksi internet atau izinkan akses ke CDN, lalu coba kembali.');
+ })();
+ try{return await SIRAS_JSPDF_LOADING;}finally{SIRAS_JSPDF_LOADING=null;}
+}
 function blobToBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Gagal membaca PDF.'));reader.readAsDataURL(blob)})}
 async function renderElementToPdfBase64(element,orientation='portrait'){
  if(typeof html2pdf==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Periksa koneksi internet lalu muat ulang aplikasi.');
@@ -614,16 +639,21 @@ async function renderLeger(){
  try{const o=await gas('getHomeroomData',TOKEN);window.legerOptions=o;$('lClass').innerHTML=(o.kelas||[]).map(c=>`<option value="${esc(c.ID)}">${esc(c.NamaKelas)}</option>`).join('');$('lYear').innerHTML=(o.tahun||[]).map(y=>`<option value="${esc(y.ID)}">${esc(y.TahunAjaran)}</option>`).join('');const y=o.tahun?.find(x=>String(x.Status||'').toLowerCase()==='aktif')||o.tahun?.[0];if(y)$('lYear').value=y.ID;$('lClass').addEventListener('change',invalidateLegerContext);$('lYear').addEventListener('change',invalidateLegerContext);$('lSem').addEventListener('change',invalidateLegerContext);if(!o.kelas?.length)$('legerPreview').innerHTML='<div class="empty">Belum ada kelas yang dapat diakses.</div>';}catch(e){alertError(e)}
 }
 function invalidateLegerContext(){window.currentLeger=null;window.currentLegerMeta=null;window.legerLoadSeq=(window.legerLoadSeq||0)+1;}
+function formatLegerTotal(value){
+ if(value===null||value===undefined||value==='')return '';
+ const n=Number(value);if(!Number.isFinite(n))return value;
+ return String(Number((Math.trunc(n*10)/10).toFixed(1)));
+}
 async function loadLeger(){
  try{
   const kelasId=$('lClass').value,tahunId=$('lYear').value,semester=$('lSem').value,seq=window.legerLoadSeq=(window.legerLoadSeq||0)+1;const d=await gas('getLegerData',TOKEN,kelasId,tahunId,semester);if(seq!==window.legerLoadSeq||kelasId!==$('lClass').value||tahunId!==$('lYear').value||semester!==$('lSem').value)return;window.currentLeger=d;window.currentLegerMeta={kelasId,tahunId,semester};
   const heads=d.subjects.map(m=>`<th>${esc(m.NamaMapel)}</th>`).join('');
  const body=d.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="text-start">${esc(r.nama)}</td><td>${esc([r.nisn,r.nis].filter(Boolean).join(' / '))}</td>${d.subjects.map(m=>`<td>${esc(r.nilai[m.ID])}</td>`).join('')}<td><b>${r.count?esc(r.jumlah):''}</b></td><td>${esc(r.rata)}</td><td>${r.rank||''}</td></tr>`).join('');
-  const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(d.subjectTotals[m.ID]):''}</b></td>`).join('');
+  const totals=d.subjects.map(m=>`<td><b>${d.subjectCounts[m.ID]?esc(formatLegerTotal(d.subjectTotals[m.ID])):''}</b></td>`).join('');
   const averages=d.subjects.map(m=>`<td><b>${esc(d.subjectAverages[m.ID])}</b></td>`).join('');
   // Baris leger mengikuti jumlah santri aktif pada kelas yang dipilih.
   const blanks='';
-  const summary=`<tr class="table-light fw-bold"><td colspan="3">Jumlah</td>${totals}<td>${d.totalAll||''}</td><td></td><td></td></tr><tr class="table-light fw-bold"><td colspan="3">Rata-rata kelas</td>${averages}<td>${esc(d.classAverage)}</td><td></td><td></td></tr>`;
+  const summary=`<tr class="table-light fw-bold"><td colspan="3">Jumlah</td>${totals}<td>${d.totalAll!==null&&d.totalAll!==undefined&&d.totalAll!==''?esc(formatLegerTotal(d.totalAll)):''}</td><td></td><td></td></tr><tr class="table-light fw-bold"><td colspan="3">Rata-rata kelas</td>${averages}<td>${esc(d.classAverage)}</td><td></td><td></td></tr>`;
   
 $('legerPreview').innerHTML=`
 <style>
@@ -804,8 +834,7 @@ async function downloadAllReports(){let frame=null;try{
  if(!roster.length)throw new Error('Tidak ada santri aktif pada kelas ini.');
  const confirm=await Swal.fire({icon:'question',title:'Download semua rapor?',text:`${roster.length} rapor dari kelas ${current.kelas?.NamaKelas||''} akan digabung menjadi satu PDF. Setiap santri dibuat tepat satu halaman A4.`,showCancelButton:true,confirmButtonText:'Buat PDF',cancelButtonText:'Batal'});
  if(!confirm.isConfirmed)return;
- const JsPdf=window.jspdf?.jsPDF||window.jsPDF||html2pdf?.jsPDF;
- if(!JsPdf)throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi.');
+ const JsPdf=await ensureSirasJsPdf();
  const pdf=new JsPdf({orientation:'portrait',unit:'mm',format:'a4',compress:true});
  Swal.fire({title:'Menyiapkan PDF rapor',html:`Memproses 0 dari ${roster.length} santri...`,allowOutsideClick:false,didOpen:()=>Swal.showLoading()});
  frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff';document.body.appendChild(frame);
