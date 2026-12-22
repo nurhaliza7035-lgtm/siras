@@ -899,28 +899,37 @@ async function downloadLegerPdf(){
   const m=window.currentLegerMeta;
   if(!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Pilihan leger berubah. Tampilkan leger terlebih dahulu sebelum mengunduh PDF.');
   const source=$('legerPreview');if(!source||!source.innerHTML.trim())throw new Error('Tampilkan leger terlebih dahulu.');
-  if(typeof html2pdf==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
+  if(typeof html2canvas==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
   const clone=source.cloneNode(true);
   clone.querySelectorAll('button,.btn').forEach(x=>x.remove());
   clone.querySelectorAll('.table-responsive').forEach(x=>{x.style.overflow='visible';x.style.width='100%';x.style.maxWidth='none';});
   const table=clone.querySelector('#legerTable');
-  if(table){table.style.width='100%';table.style.minWidth='0';table.style.tableLayout='auto';table.querySelectorAll('th,td').forEach(cell=>{cell.style.whiteSpace='normal';cell.style.overflowWrap='anywhere';});}
-  clone.style.width='314mm';clone.style.maxWidth='314mm';clone.style.overflow='visible';clone.style.background='#fff';clone.style.color='#111';
+  if(table){table.style.width='100%';table.style.minWidth='0';table.style.tableLayout='fixed';table.querySelectorAll('th,td').forEach(cell=>{cell.style.whiteSpace='normal';cell.style.overflowWrap='anywhere';});}
+  clone.style.cssText+=';display:block;width:314mm;max-width:314mm;min-width:314mm;margin:0;padding:0;overflow:visible;background:#fff;color:#111;transform:none;box-sizing:border-box;';
   const name=`Leger_${$('lClass').selectedOptions[0]?.textContent||'Kelas'}_Semester_${$('lSem').value}.pdf`;
-  const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:314mm;pointer-events:none;z-index:-1;background:#fff;';
+  const host=document.createElement('div');
+  host.style.cssText='position:fixed;left:-20000px;top:0;width:314mm;margin:0;padding:0;pointer-events:none;background:#fff;z-index:-1;';
   host.appendChild(clone);document.body.appendChild(host);
   let pdf;
   try{
    await document.fonts?.ready;
-   const pxPerMm=96/25.4,availableW=314*pxPerMm,availableH=194*pxPerMm;
-   const naturalW=Math.max(clone.scrollWidth,clone.getBoundingClientRect().width,1);
-   const naturalH=Math.max(clone.scrollHeight,clone.getBoundingClientRect().height,1);
-   const scale=Math.min(1,availableW/naturalW,availableH/naturalH);
-   clone.style.width=naturalW+'px';clone.style.transformOrigin='top left';clone.style.transform=`scale(${scale})`;
-   pdf=await renderElementToPdfBase64(clone,'landscape','f4-landscape');
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const canvas=await html2canvas(clone,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.ceil(314*96/25.4),windowHeight:Math.max(clone.scrollHeight,Math.ceil(194*96/25.4))});
+   if(!canvas.width||!canvas.height)throw new Error('Isi leger gagal dirender menjadi PDF.');
+   const JsPDF=await ensureSirasJsPdf();
+   const pageW=330,pageH=210,margin=5,availableW=pageW-margin*2,availableH=pageH-margin*2;
+   const ratio=canvas.width/canvas.height;
+   let w=availableW,h=w/ratio;
+   if(h>availableH){h=availableH;w=h*ratio;}
+   const x=(pageW-w)/2,y=(pageH-h)/2;
+   pdf=new JsPDF({orientation:'landscape',unit:'mm',format:[330,210],compress:true});
+   pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',x,y,w,h,undefined,'FAST');
   }finally{host.remove();}
-  if(!pdf?.base64)throw new Error('PDF leger kosong atau gagal dibuat.');
-  const r=await gas('createLegerPdf',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value,{pdfBase64:pdf.base64,name});
+  if(!pdf)throw new Error('PDF leger kosong atau gagal dibuat.');
+  const blob=pdf.output('blob');
+  const base64=await blobToBase64(blob);
+  if(!base64)throw new Error('PDF leger kosong atau gagal dibuat.');
+  const r=await gas('createLegerPdf',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value,{pdfBase64:base64,name});
   if(!r?.url)throw new Error('PDF leger tidak berhasil disimpan.');
   const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();
  }catch(e){alertError(e)}
