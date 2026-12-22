@@ -901,20 +901,33 @@ async function downloadLegerPdf(){
   const source=$('legerPreview');if(!source||!source.innerHTML.trim())throw new Error('Tampilkan leger terlebih dahulu.');
   if(typeof html2canvas==='undefined')throw new Error('Komponen pembuat PDF belum termuat. Muat ulang aplikasi dan periksa koneksi internet.');
   const clone=source.cloneNode(true);
-  clone.querySelectorAll('button,.btn').forEach(x=>x.remove());
-  clone.querySelectorAll('.table-responsive').forEach(x=>{x.style.overflow='visible';x.style.width='100%';x.style.maxWidth='none';});
+  clone.querySelectorAll('button,.btn,.no-print').forEach(x=>x.remove());
+  clone.style.cssText='display:block!important;width:314mm!important;min-width:314mm!important;max-width:314mm!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important;color:#111!important;box-sizing:border-box!important;';
   const table=clone.querySelector('#legerTable');
-  if(table){table.style.width='100%';table.style.minWidth='0';table.style.tableLayout='fixed';table.querySelectorAll('th,td').forEach(cell=>{cell.style.whiteSpace='normal';cell.style.overflowWrap='anywhere';});}
-  clone.style.cssText+=';display:block;width:314mm;max-width:314mm;min-width:314mm;margin:0;padding:0;overflow:visible;background:#fff;color:#111;transform:none;box-sizing:border-box;';
+  if(!table)throw new Error('Tabel leger tidak ditemukan.');
+  const responsive=table.closest('.table-responsive');
+  if(responsive)responsive.style.cssText='display:block!important;width:314mm!important;min-width:314mm!important;max-width:314mm!important;overflow:visible!important;margin:0!important;padding:0!important;';
+  const colCount=table.querySelector('thead tr:last-child')?.children.length+6 || table.querySelector('thead tr:first-child')?.children.length;
+  const subjectCount=table.querySelector('thead tr:last-child')?.children.length||0;
+  const widths=[8,32,22,...Array(subjectCount).fill(Math.max(10,(314-8-32-22-18-18-12)/Math.max(1,subjectCount))),18,18,12];
+  const oldCol=table.querySelector('colgroup');if(oldCol)oldCol.remove();
+  const cg=document.createElement('colgroup');widths.forEach(w=>{const c=document.createElement('col');c.style.width=w+'mm';cg.appendChild(c)});table.insertBefore(cg,table.firstChild);
+  table.style.cssText='display:table!important;width:314mm!important;min-width:314mm!important;max-width:314mm!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0!important;';
+  table.querySelectorAll('th,td').forEach(cell=>{cell.style.whiteSpace='normal';cell.style.overflowWrap='break-word';cell.style.wordBreak='normal';cell.style.fontSize='6.5pt';cell.style.lineHeight='1.08';cell.style.padding='1.2mm 0.6mm';cell.style.textAlign=cell.classList.contains('text-start')?'left':'center';});
+  clone.querySelectorAll('.leger-kop,.leger-judul,.leger-identitas,.leger-sign').forEach(el=>{el.style.width='314mm';el.style.maxWidth='314mm';});
+  const kop=clone.querySelector('.leger-kop');if(kop){kop.style.paddingBottom='2mm';kop.style.marginBottom='3mm';kop.style.lineHeight='1.15';kop.querySelectorAll('.yayasan,.dayah').forEach(x=>x.style.fontSize='11pt');kop.querySelector('.alamat')?.style.setProperty('font-size','7pt');}
+  clone.querySelector('.leger-judul')?.style.setProperty('font-size','10pt');
+  clone.querySelector('.leger-identitas')?.style.setProperty('font-size','7pt');
+  const sign=clone.querySelector('.leger-sign');if(sign){sign.style.margin='5mm 2% 0';sign.style.gap='8mm';sign.style.fontSize='7pt';sign.querySelectorAll('.ruang').forEach(x=>x.style.height='8mm');}
   const name=`Leger_${$('lClass').selectedOptions[0]?.textContent||'Kelas'}_Semester_${$('lSem').value}.pdf`;
   const host=document.createElement('div');
-  host.style.cssText='position:fixed;left:-20000px;top:0;width:314mm;margin:0;padding:0;pointer-events:none;background:#fff;z-index:-1;';
+  host.style.cssText='position:fixed;left:-20000px;top:0;width:314mm;height:auto;margin:0;padding:0;overflow:visible;pointer-events:none;background:#fff;z-index:-1;';
   host.appendChild(clone);document.body.appendChild(host);
   let pdf;
   try{
    await document.fonts?.ready;
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await html2canvas(clone,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.ceil(314*96/25.4),windowHeight:Math.max(clone.scrollHeight,Math.ceil(194*96/25.4))});
+   const canvas=await html2canvas(clone,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:Math.ceil(330*96/25.4),scrollX:0,scrollY:0});
    if(!canvas.width||!canvas.height)throw new Error('Isi leger gagal dirender menjadi PDF.');
    const JsPDF=await ensureSirasJsPdf();
    const pageW=330,pageH=210,margin=5,availableW=pageW-margin*2,availableH=pageH-margin*2;
@@ -926,8 +939,7 @@ async function downloadLegerPdf(){
    pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',x,y,w,h,undefined,'FAST');
   }finally{host.remove();}
   if(!pdf)throw new Error('PDF leger kosong atau gagal dibuat.');
-  const blob=pdf.output('blob');
-  const base64=await blobToBase64(blob);
+  const base64=await blobToBase64(pdf.output('blob'));
   if(!base64)throw new Error('PDF leger kosong atau gagal dibuat.');
   const r=await gas('createLegerPdf',TOKEN,$('lClass').value,$('lYear').value,$('lSem').value,{pdfBase64:base64,name});
   if(!r?.url)throw new Error('PDF leger tidak berhasil disimpan.');
