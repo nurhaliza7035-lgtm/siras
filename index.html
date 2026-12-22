@@ -785,48 +785,89 @@ function downloadLegerExcel(){
   const d=window.currentLeger,m=window.currentLegerMeta;
   if(!d||!m||m.kelasId!==$('lClass').value||m.tahunId!==$('lYear').value||String(m.semester)!==String($('lSem').value))throw new Error('Tampilkan leger terbaru terlebih dahulu sebelum mengunduh Excel.');
   if(typeof XLSX==='undefined'||!XLSX.utils||!XLSX.writeFile)throw new Error('Komponen Excel belum termuat. Muat ulang aplikasi.');
-  const subjects=Array.isArray(d.subjects)?d.subjects:[],lastCol=subjects.length+5;
+
+  const subjects=Array.isArray(d.subjects)?d.subjects:[];
+  const dataRows=Array.isArray(d.rows)?d.rows:[];
+  const lastCol=subjects.length+5;
+  const subjectStart=3;
+  const subjectEnd=subjectStart+subjects.length-1;
   const rows=[
    ['YAYASAN PERGURUAN ISLAM BABUL MAGHFIRAH (YPI)'],
    ['DAYAH TERPADU BABUL MAGHFIRAH'],
    ['Sekretariat : Jl. Pasar Cot Keung Lam Alu Cut Kuta Baro Kabupaten Aceh Besar'],
    ['LEGER NILAI SANTRI'],
-   [`${d.kelas?.NamaKelas||''} · ${d.tahun||''} · Semester ${String(d.semester)==='1'?'Ganjil':'Genap'} · ${(d.rows||[]).length} Santri`],
+   [`${d.kelas?.NamaKelas||''} · ${d.tahun||''} · Semester ${String(d.semester)==='1'?'Ganjil':'Genap'} · ${dataRows.length} Santri`],
    [],
-   ['No','Nama Santri','NISN / NIS',...subjects.map(x=>x.NamaMapel||''),'Jumlah','Rata-rata','Rank']
+   ['No','Nama Santri','NISN / NIS','Pelajaran Agama',...Array(Math.max(0,subjects.length-1)).fill(''),'Jumlah','Rata-rata','Rank'],
+   ['','','',...subjects.map(x=>x.NamaMapel||''),'','','']
   ];
-  (d.rows||[]).forEach((r,i)=>rows.push([i+1,r.nama||'',[r.nisn,r.nis].filter(Boolean).join(' / '),...subjects.map(x=>r.nilai?.[x.ID]??''),r.count?formatLegerTotal(r.jumlah):'',r.rata??'',r.rank??'']));
-  rows.push(['','Jumlah','',...subjects.map(x=>d.subjectCounts?.[x.ID]?formatLegerTotal(d.subjectTotals?.[x.ID]):''),formatLegerTotal(d.totalAll),'','']);
-  rows.push(['','Rata-rata kelas','',...subjects.map(x=>d.subjectAverages?.[x.ID]??''),d.classAverage??'','','']);
+  dataRows.forEach((r,i)=>rows.push([
+   i+1,
+   r.nama||'',
+   [r.nisn,r.nis].filter(Boolean).join(' / '),
+   ...subjects.map(x=>r.nilai?.[x.ID]??''),
+   r.count?formatLegerTotal(r.jumlah):'',
+   r.rata??'',
+   r.rank??''
+  ]));
+  const summaryStart=rows.length;
+  rows.push(
+   ['Jumlah','','',...subjects.map(x=>d.subjectCounts?.[x.ID]?formatLegerTotal(d.subjectTotals?.[x.ID]):''),formatLegerTotal(d.totalAll),'',''],
+   ['Rata-rata kelas','','',...subjects.map(x=>d.subjectAverages?.[x.ID]??''),d.classAverage??'','','']
+  );
   const signStart=rows.length;
-  rows.push([],['','Menyetujui','','','Mengetahui','','',d.settings?.TempatTanggalRapor||'Kuta Baro,'],['','Pimpinan Dayah','','','Pengajaran Dayah','','','Wali Kelas'],[],['','Tgk. H. Masrul Aidi, Lc','','','Ustadz Nazaruddin, SH','','',d.waliKelas||'']);
+  rows.push(
+   [],
+   ['','Menyetujui','','','Mengetahui','','',d.settings?.TempatTanggalRapor||'Kuta Baro,'],
+   ['','Pimpinan Dayah','','','Pengajaran Dayah','','','Wali Kelas'],
+   [],
+   ['','Tgk. H. Masrul Aidi, Lc','','','Ustadz Nazaruddin, SH','','',d.waliKelas||'']
+  );
+
   const ws=XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols']=[{wch:6},{wch:30},{wch:20},...subjects.map(()=>({wch:16})),{wch:14},{wch:14},{wch:9}];
+  ws['!cols']=[{wch:6},{wch:32},{wch:21},...subjects.map(()=>({wch:14})),{wch:13},{wch:13},{wch:9}];
   ws['!merges']=[];
   for(let rr=0;rr<=4;rr++)ws['!merges'].push({s:{r:rr,c:0},e:{r:rr,c:lastCol}});
-  ws['!autofilter']={ref:`A7:${XLSX.utils.encode_col(lastCol)}${Math.max(7,signStart-1)}`};
-  const thirdA=Math.max(1,Math.floor(lastCol/3)),thirdB=Math.max(thirdA+1,Math.floor(lastCol*2/3));
+  for(const cc of [0,1,2,lastCol-2,lastCol-1,lastCol])ws['!merges'].push({s:{r:6,c:cc},e:{r:7,c:cc}});
+  if(subjects.length)ws['!merges'].push({s:{r:6,c:subjectStart},e:{r:6,c:subjectEnd}});
+  for(const rr of [summaryStart,summaryStart+1])ws['!merges'].push({s:{r:rr,c:0},e:{r:rr,c:2}});
+  const thirdA=Math.max(2,Math.floor(lastCol/3));
+  const thirdB=Math.max(thirdA+1,Math.floor(lastCol*2/3));
   for(const rr of [signStart+1,signStart+2,signStart+4]){
-   ws['!merges'].push({s:{r:rr,c:1},e:{r:rr,c:thirdA}},{s:{r:rr,c:thirdA+1},e:{r:rr,c:thirdB}},{s:{r:rr,c:thirdB+1},e:{r:rr,c:lastCol}});
+   ws['!merges'].push(
+    {s:{r:rr,c:1},e:{r:rr,c:thirdA}},
+    {s:{r:rr,c:thirdA+1},e:{r:rr,c:thirdB}},
+    {s:{r:rr,c:thirdB+1},e:{r:rr,c:lastCol}}
+   );
   }
-  ws['!rows']=ws['!rows']||[];ws['!rows'][signStart+3]={hpt:38};ws['!rows'][6]={hpt:34};
+  ws['!rows']=[];
+  ws['!rows'][0]={hpt:22};ws['!rows'][1]={hpt:20};ws['!rows'][2]={hpt:18};
+  ws['!rows'][3]={hpt:22};ws['!rows'][4]={hpt:19};
+  ws['!rows'][6]={hpt:22};ws['!rows'][7]={hpt:30};
+  ws['!rows'][signStart+3]={hpt:42};
   const thin={style:'thin',color:{rgb:'222222'}};
-  for(let rr=0;rr<=signStart-1;rr++)for(let cc=0;cc<=lastCol;cc++){
+  const border={top:thin,bottom:thin,left:thin,right:thin};
+  const setCellStyle=(r,c,style)=>{const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell)cell.s=style;};
+  for(let rr=0;rr<rows.length;rr++)for(let cc=0;cc<=lastCol;cc++){
    const cell=ws[XLSX.utils.encode_cell({r:rr,c:cc})];if(!cell)continue;
-   cell.s={font:{name:'Arial',sz:10},alignment:{vertical:'center',horizontal:cc===1?'left':'center',wrapText:true}};
-   if(rr>=6)cell.s.border={top:thin,bottom:thin,left:thin,right:thin};
+   cell.s={font:{name:'Arial',sz:9,color:{rgb:'111111'}},alignment:{vertical:'center',horizontal:cc===1?'left':'center',wrapText:true}};
+   if(rr>=6&&rr<=summaryStart+1)cell.s.border=border;
   }
-  for(let rr=0;rr<=3;rr++){const cell=ws[XLSX.utils.encode_cell({r:rr,c:0})];if(cell)cell.s={font:{name:'Arial',bold:true,sz:rr===3?12:rr===0?12:11},alignment:{horizontal:'center',vertical:'center'}};}
-  for(let cc=0;cc<=lastCol;cc++){
-   const header=ws[XLSX.utils.encode_cell({r:6,c:cc})];if(header)header.s={font:{name:'Arial',bold:true,sz:10},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:{top:thin,bottom:thin,left:thin,right:thin}};
-   for(const rr of [signStart-2,signStart-1]){const cell=ws[XLSX.utils.encode_cell({r:rr,c:cc})];if(cell)cell.s={font:{name:'Arial',bold:true,sz:10},alignment:{horizontal:cc===1?'left':'center',vertical:'center',wrapText:true},border:{top:thin,bottom:thin,left:thin,right:thin}};}
-  }
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Leger Nilai');
+  for(let rr=0;rr<=4;rr++)setCellStyle(rr,0,{font:{name:'Arial',bold:true,sz:rr===0?13:rr===3?12:rr===2?9:11,color:{rgb:'111111'}},alignment:{horizontal:'center',vertical:'center',wrapText:true}});
+  for(let rr=6;rr<=7;rr++)for(let cc=0;cc<=lastCol;cc++)setCellStyle(rr,cc,{font:{name:'Arial',bold:true,sz:10,color:{rgb:'111111'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border});
+  for(let rr=summaryStart;rr<=summaryStart+1;rr++)for(let cc=0;cc<=lastCol;cc++)setCellStyle(rr,cc,{font:{name:'Arial',bold:true,sz:9,color:{rgb:'111111'}},alignment:{horizontal:cc===0?'left':'center',vertical:'center',wrapText:true},border});
+  for(const rr of [signStart+1,signStart+2,signStart+4])for(let cc=0;cc<=lastCol;cc++)setCellStyle(rr,cc,{font:{name:'Arial',bold:rr===signStart+4,sz:10,color:{rgb:'111111'}},alignment:{horizontal:'center',vertical:'center',wrapText:true}});
+  ws['!pageSetup']={orientation:'landscape',paperSize:8,fitToWidth:1,fitToHeight:1};
+  ws['!pageMargins']={left:0.25,right:0.25,top:0.3,bottom:0.3,header:0.1,footer:0.1};
+  ws['!sheetPr']={pageSetUpPr:{fitToPage:true,autoPageBreaks:false}};
+  ws['!printOptions']={horizontalCentered:true,verticalCentered:false};
+
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Leger Nilai');
   const safe=String(d.kelas?.NamaKelas||'Kelas').replace(/[^a-z0-9_-]/gi,'_');
   XLSX.writeFile(wb,`Leger_${safe}_Semester_${m.semester}.xlsx`,{bookType:'xlsx',compression:true});
  }catch(e){alertError(e)}
 }
-
 function printLeger(){
  const el=$('legerPreview');if(!el||!el.innerHTML.trim())return;
  const win=window.open('','_blank');
